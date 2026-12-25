@@ -138,20 +138,18 @@ const SettingsPage = () => {
           <div>
             <h2 className="text-sm font-semibold">Optional on-device coach</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              {isAndroid
-            ? "GymTrainerAi LiteRT (~347 MB) is included in this APK. Preparing it copies the bundled model into this phone’s app cache; no internet is needed after installation. CPU inference may use around 1 GB of memory, so some lower-memory phones may fall back."
-            : isWebVersion
-                ? `Use GymTrainerAi in this browser with WebGPU. The first setup downloads about ${WEB_QWEN_DOWNLOAD_MB} MB of quantized model files and caches them in this browser. Prompts stay on this computer; only model files are fetched online. WebGPU and extra system memory are required, so some mobile browsers cannot run it.`
-                : "Download GymTrainerAi LiteRT (~347 MB) to use a local language model on this phone. Setup needs internet once; no account or hosted inference is used."} Each installation has its own model and settings. The built-in offline coach remains available on every supported device.
+              {isWebVersion
+            ? `Use GymTrainerAi in this browser with WebGPU. The first setup downloads about ${WEB_QWEN_DOWNLOAD_MB} MB of quantized model files and caches them in this browser. Prompts stay on this computer; only model files are fetched online. WebGPU and extra system memory are required, so some mobile browsers cannot run it.`
+            : "Download GymTrainerAi (~347 MB) once to run a local language model on this phone. Setup needs internet once; no account or hosted inference is used. CPU inference may use around 1 GB of memory, so lower-memory phones may fall back."} Each installation has its own model and settings. The built-in offline coach remains available on every supported device.
             </p>
           </div>
         </div>
         {(profile?.age || 18) < 18 ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">The on-device language model is available for adult profiles only. The family-friendly offline coach remains available.</p>) : !Capacitor.isNativePlatform() && !isWebVersion ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">On-device GymTrainerAi is unavailable on this platform. The offline coach remains available.</p>) : modelPath ? (<>
             <p className="text-[10px] text-muted-foreground">{modelEnabled ? "GymTrainerAi is selected here; the app verifies it when you send a coach message." : isWebVersion ? "GymTrainerAi was set up in this browser. It is not shared with other browsers or devices." : "GymTrainerAi setup is saved on this phone. It is not shared with other installs."}</p>
             <button onClick={() => void toggleModel()} className="min-h-11 w-full rounded-xl bg-secondary px-4 text-sm font-medium">{modelEnabled ? "Use built-in offline coach" : isWebVersion ? "Enable GymTrainerAi for this browser" : "Enable GymTrainerAi on this phone"}</button>
-            <p className="text-[10px] text-muted-foreground">{isWebVersion ? "Model files stay in this browser cache; clearing site data removes them." : "The bundled model stays in the APK; each install initializes its own local copy."}</p>
+            <p className="text-[10px] text-muted-foreground">{isWebVersion ? "Model files stay in this browser cache; clearing site data removes them." : "Model files are saved on this phone; uninstalling or clearing app data removes them."}</p>
           </>) : (<button onClick={() => void downloadModel()} disabled={downloadProgress !== null} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-            <Download size={15}/>{downloadProgress !== null ? isAndroid ? "Preparing bundled GymTrainerAi…" : `Downloading ${Math.round(downloadProgress)}%` : isAndroid ? "Prepare GymTrainerAi on this phone · 347 MB" : isWebVersion ? `Download GymTrainerAi for web · ~${WEB_QWEN_DOWNLOAD_MB} MB` : "Download model · 347 MB"}
+            <Download size={15}/>{downloadProgress !== null ? `Downloading ${Math.round(downloadProgress)}%` : isWebVersion ? `Download GymTrainerAi for web · ~${WEB_QWEN_DOWNLOAD_MB} MB` : "Download GymTrainerAi · 347 MB"}
           </button>)}
         {downloadProgress !== null && <progress className="h-2 w-full accent-primary" value={downloadProgress} max={100}/>}
       </section>

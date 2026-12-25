@@ -68,32 +68,21 @@ export const downloadOnDeviceModel = async (onProgress) => {
     }
     if (!Capacitor.isNativePlatform())
         throw new Error("On-device GymTrainerAi is unavailable on this platform.");
-    if (Capacitor.getPlatform() === "android") {
-        const path = ANDROID_BUNDLED_MODEL_PATH;
-        localStorage.setItem(MODEL_PATH_KEY, path);
-        onProgress(0);
-        try {
-            await getInitializedModelPath();
-            localStorage.setItem("on_device_coach_enabled", "true");
-            onProgress(100);
-            return path;
-        }
-        catch (error) {
-            localStorage.removeItem(MODEL_PATH_KEY);
-            modelInitPromise = null;
-            throw error;
-        }
-    }
     onProgress(0);
     const listener = await CapgoLLM.addListener("downloadProgress", event => onProgress(Math.max(0, Math.min(100, event.progress))));
     try {
-        const result = await CapgoLLM.downloadModel({ url: MODEL_URL, filename: "qwen3-0.6b-nothink.litertlm" });
+        const result = await CapgoLLM.downloadModel({ url: MODEL_URL, filename: "gymtrainer-ai-0.6b-nothink.litertlm" });
         localStorage.setItem(MODEL_PATH_KEY, result.path);
         await CapgoLLM.setModel({ path: result.path, modelType: "litertlm", maxTokens: MAX_OUTPUT_TOKENS, temperature: COACH_TEMPERATURE, topk: 30, backend: "cpu" });
         modelInitPromise = Promise.resolve(result.path);
         localStorage.setItem("on_device_coach_enabled", "true");
         onProgress(100);
         return result.path;
+    }
+    catch (error) {
+        localStorage.removeItem(MODEL_PATH_KEY);
+        modelInitPromise = null;
+        throw error;
     }
     finally {
         await listener.remove();
