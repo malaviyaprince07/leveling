@@ -9,7 +9,6 @@ import Dashboard from "./pages/Dashboard";
 import Gym from "./pages/Gym";
 import Onboarding from "./pages/Onboarding";
 import Login from "./pages/Login";
-import Upgrade from "./pages/Upgrade";
 import Profile from "./pages/Profile";
 import SettingsPage from "./pages/SettingsPage";
 import QuickBuddy from "./pages/QuickBuddy";
@@ -70,7 +69,6 @@ const AppRoutes = () => {
       <RouteErrorBoundary>
       <Routes>
         <Route path="/login" element={<Login />}/>
-        <Route path="/upgrade" element={<ProtectedRoute><Upgrade /></ProtectedRoute>}/>
         <Route path="/onboarding" element={auth.profile && auth.hasCompletedOnboarding ? <Navigate to="/" replace/> : <Onboarding />}/>
         <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>}/>
         <Route path="/gym" element={<ProtectedRoute><Gym /></ProtectedRoute>}/>

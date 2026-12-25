@@ -226,3 +226,6 @@ marimo/_lsp/
 __marimo__/
 # Streamlit
 .streamlit/secrets.toml
+
+# Local private payment gateway prototype (never committed to GitHub)
+local-private/

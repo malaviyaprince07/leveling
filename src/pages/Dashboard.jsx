@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Apple, ArrowRight, CalendarDays, Crown, Droplets, Dumbbell, MessageCircle, Plus, Trophy } from "lucide-react";
+import { Apple, ArrowRight, CalendarDays, Droplets, Dumbbell, MessageCircle, Plus, Trophy } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { getLocalDateKey, getNutritionEntries } from "@/lib/foodDatabase";
@@ -10,7 +10,6 @@ import XPNotification from "@/components/XPNotification";
 import ActivityStatsCard from "@/components/ActivityStatsCard";
 import HomeBodyMeasurements from "@/components/HomeBodyMeasurements";
 import { dailyStatsDB, supplementDB } from "@/lib/localDatabase";
-import { isProActive } from "@/lib/subscription";
 import { runPythonCore } from "@/lib/pythonRuntime";
 
 const Dashboard = () => {
@@ -181,15 +180,6 @@ const Dashboard = () => {
         <p className="text-sm font-semibold">New to the gym?</p>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Ask staff to show you how to adjust a machine. Start lighter than you think, move with control, and stop if something hurts sharply.</p>
       </section>
-
-      <button onClick={() => navigate("/upgrade")} className="flex w-full items-center gap-4 rounded-2xl border border-primary/30 bg-card p-5 text-left hover:border-primary transition">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Crown size={18}/></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{isProActive() ? "Leveling Pro · Active" : "Leveling Pro · ₹1/day"}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">{isProActive() ? "Neural GymTrainerAi & Pro insights unlocked. Manage plan." : "Unlock neural GymTrainerAi & real-life coach tier (₹365/year). Offline coach stays free."}</span>
-        </span>
-        <ArrowRight size={16} className="shrink-0 text-muted-foreground"/>
-      </button>
 
       <button onClick={() => navigate("/chat/quick-buddy")} className="flex w-full items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left hover:border-primary transition">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><MessageCircle size={18}/></span>
