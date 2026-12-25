@@ -2,6 +2,8 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { Capacitor } from "@capacitor/core";
 import { initPythonRuntime } from "@/lib/pythonRuntime";
+import { installErrorTracking } from "@/lib/errorTracking";
+installErrorTracking();
 const storedTheme = localStorage.getItem("app_theme");
 document.documentElement.classList.toggle("dark", storedTheme === "dark");
 document.documentElement.classList.toggle("light", storedTheme !== "dark");
