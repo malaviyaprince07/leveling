@@ -6,6 +6,7 @@ import { bodyStatsHistoryDB, supplementDB } from "@/lib/localDatabase";
 import { getAgeBand } from "@/lib/growthTypes";
 import { replyWithSelectedCoach } from "@/lib/offlineCoachProvider";
 import { getWorkoutHistory, saveWorkoutLog, getWeeklyStats } from "@/lib/workoutUtils";
+import { pushWorkoutToCloud } from "@/lib/cloudSync";
 import GymTrainer from "@/components/GymTrainer";
 import { workoutTemplates } from "@/lib/growthTemplates";
 import { getTrainingDays, getWeekdayName, saveTrainingDays, WEEKDAYS } from "@/lib/trainingSchedule";
@@ -339,6 +340,7 @@ const Gym = () => {
             })),
         };
         saveWorkoutLog(log);
+        void pushWorkoutToCloud(auth.sessionUser?.id, log);
         setWorkouts(prev => prev.map(w => w.id === activeWorkout.id ? { ...w, completed: true } : w));
         setActiveWorkout(null);
         setWorkoutError("");

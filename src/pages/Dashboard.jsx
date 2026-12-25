@@ -10,10 +10,11 @@ import XPNotification from "@/components/XPNotification";
 import ActivityStatsCard from "@/components/ActivityStatsCard";
 import HomeBodyMeasurements from "@/components/HomeBodyMeasurements";
 import { dailyStatsDB, supplementDB } from "@/lib/localDatabase";
+import { pushFoodLogToCloud } from "@/lib/cloudSync";
 import { runPythonCore } from "@/lib/pythonRuntime";
 
 const Dashboard = () => {
-    const { profile } = useAuth();
+    const { profile, sessionUser } = useAuth();
     const navigate = useNavigate();
     const [, setRefreshTick] = useState(0);
     const today = getLocalDateKey();
@@ -52,14 +53,16 @@ const Dashboard = () => {
         setRefreshTick(tick => tick + 1);
     };
     const quickAddProtein = () => {
-        supplementDB.add({
+        const entry = {
             id: `quick-protein-${Date.now()}`,
             name: "Quick protein",
             category: "protein",
             proteinGrams: 20,
             date: today,
             taken: true,
-        });
+        };
+        supplementDB.add(entry);
+        void pushFoodLogToCloud(sessionUser?.id, entry);
         setRefreshTick(tick => tick + 1);
     };
     const lastWorkoutLabel = lastWorkout

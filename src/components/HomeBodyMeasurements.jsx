@@ -4,8 +4,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { bodyStatsHistoryDB } from "@/lib/localDatabase";
 import { getLocalDateKey } from "@/lib/foodDatabase";
 import { runPythonCore } from "@/lib/pythonRuntime";
+import { pushBodyStatToCloud } from "@/lib/cloudSync";
 export default function HomeBodyMeasurements() {
-    const { profile, updateProfile } = useAuth();
+    const { profile, sessionUser, updateProfile } = useAuth();
     const [editing, setEditing] = useState(false);
     const [weight, setWeight] = useState(String(profile?.weight || ""));
     const [height, setHeight] = useState(String(profile?.height || ""));
@@ -46,7 +47,9 @@ export default function HomeBodyMeasurements() {
             setError(result.message);
             return;
         }
-        bodyStatsHistoryDB.add({ date: getLocalDateKey(), weight: result.weight, height: result.height });
+        const statEntry = { date: getLocalDateKey(), weight: result.weight, height: result.height };
+        bodyStatsHistoryDB.add(statEntry);
+        void pushBodyStatToCloud(sessionUser?.id, statEntry);
         updateProfile({ weight: result.weight, height: result.height });
         setEditing(false);
         setError("");

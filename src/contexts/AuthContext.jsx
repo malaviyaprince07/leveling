@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { runPythonDatabase } from "@/lib/pythonRuntime";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { pullUserCloudData } from "@/lib/cloudSync";
 
 const AuthContext = createContext(null);
 
@@ -73,6 +74,9 @@ export const AuthProvider = ({ children }) => {
                     const mapped = mapRemoteProfileToLocal(data, user.email || "");
                     const result = runPythonDatabase("auth", "completeOnboarding", { profile: mapped });
                     setState(result.state);
+                }
+                if (mounted) {
+                    void pullUserCloudData(user.id);
                 }
             }
             catch { /* Offline cache remains available when network is unavailable. */ }
