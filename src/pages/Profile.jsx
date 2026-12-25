@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Apple, Settings, Save, UserRound } from "lucide-react";
+import { ArrowLeft, Apple, Crown, LogOut, Settings, Save, UserRound } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { runPythonCore } from "@/lib/pythonRuntime";
+import { getSubscription } from "@/lib/subscription";
 const Profile = () => {
     const auth = useAuth();
     const navigate = useNavigate();
     const profile = auth.profile;
+    const subscription = getSubscription();
     const options = runPythonCore("onboardingOptions", { age: profile?.age });
     const goals = options.goals;
     const diets = options.diets;
@@ -54,7 +56,11 @@ const Profile = () => {
         <button onClick={savePreferences} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Save size={15}/>{saved ? "Preferences saved" : "Save preferences"}</button>
       </section>
 
+      <button onClick={() => navigate("/upgrade")} className="flex w-full items-center gap-3 rounded-2xl border border-primary/30 bg-card p-4 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Crown size={18}/></span><span className="flex-1"><span className="block text-sm font-semibold">{subscription.active ? "Leveling Pro · Active" : "Upgrade to Leveling Pro"}</span><span className="mt-1 block text-xs text-muted-foreground">{subscription.active ? `${subscription.planName} · Manage plan` : "Real-life coach & neural GymTrainerAi · ₹1/day or ₹365/yr"}</span></span><ArrowLeft size={15} className="rotate-180 text-muted-foreground"/></button>
+
       <button onClick={() => navigate("/settings")} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left"><span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-muted-foreground"><Settings size={18}/></span><span className="flex-1"><span className="block text-sm font-semibold">Settings & backup</span><span className="mt-1 block text-xs text-muted-foreground">Export your data, adjust units, or reset this local demo.</span></span><ArrowLeft size={15} className="rotate-180 text-muted-foreground"/></button>
+
+      <button type="button" onClick={() => { auth.logout(); navigate("/login"); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-muted-foreground hover:text-foreground"><LogOut size={15}/> Sign out / Switch account</button>
 
       <p className="text-[10px] leading-relaxed text-muted-foreground">This prototype stores your profile and activity on this device. There is no shared account or cloud sync.</p>
     </main>);

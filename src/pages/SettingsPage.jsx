@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, Check, Download, Moon, Sun, Upload, Cpu, Watch } from "lucide-react";
+import { ArrowLeft, Check, Crown, Download, Moon, Sun, Upload, Cpu, Watch } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { createLocalBackup, restoreLocalBackup } from "@/lib/localDatabase";
 import { Capacitor } from "@capacitor/core";
@@ -8,6 +8,7 @@ import { downloadOnDeviceModel, getInitializedModelPath, getOnDeviceModelPath, i
 import { WEB_QWEN_DOWNLOAD_MB } from "@/lib/webQwenCoach";
 import { wearableConnectionDB } from "@/lib/localDatabase";
 import { useAuth } from "@/contexts/AuthContext";
+import { isProActive } from "@/lib/subscription";
 const SettingsPage = () => {
     const navigate = useNavigate();
     const { profile } = useAuth();
@@ -144,7 +145,7 @@ const SettingsPage = () => {
             </p>
           </div>
         </div>
-        {(profile?.age || 18) < 18 ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">The on-device language model is available for adult profiles only. The family-friendly offline coach remains available.</p>) : !Capacitor.isNativePlatform() && !isWebVersion ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">On-device GymTrainerAi is unavailable on this platform. The offline coach remains available.</p>) : modelPath ? (<>
+        {(profile?.age || 18) < 18 ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">The on-device language model is available for adult profiles only. The family-friendly offline coach remains available.</p>) : !isProActive() ? (<button type="button" onClick={() => navigate("/upgrade")} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Crown size={15}/> Unlock neural GymTrainerAi · ₹1/day</button>) : !Capacitor.isNativePlatform() && !isWebVersion ? (<p className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">On-device GymTrainerAi is unavailable on this platform. The offline coach remains available.</p>) : modelPath ? (<>
             <p className="text-[10px] text-muted-foreground">{modelEnabled ? "GymTrainerAi is selected here; the app verifies it when you send a coach message." : isWebVersion ? "GymTrainerAi was set up in this browser. It is not shared with other browsers or devices." : "GymTrainerAi setup is saved on this phone. It is not shared with other installs."}</p>
             <button onClick={() => void toggleModel()} className="min-h-11 w-full rounded-xl bg-secondary px-4 text-sm font-medium">{modelEnabled ? "Use built-in offline coach" : isWebVersion ? "Enable GymTrainerAi for this browser" : "Enable GymTrainerAi on this phone"}</button>
             <p className="text-[10px] text-muted-foreground">{isWebVersion ? "Model files stay in this browser cache; clearing site data removes them." : "Model files are saved on this phone; uninstalling or clearing app data removes them."}</p>
