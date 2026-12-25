@@ -397,8 +397,10 @@ def get_ai_response(message: str,
 
     exercise = next((item for item in get_all_exercises()
                      if item.name.lower() in question or item.id.replace("_", " ") in question), None)
+    leg_raise_asked = "leg raise" in question or "leg raises" in question
     exercise_cues = {
         "dead_bug": ["Lie on your back with knees above your hips and arms up.", "Brace gently and keep your back comfortable against the floor.", "Slowly lower the opposite arm and leg only as far as you can control.", "Return to the start and alternate sides."],
+        "leg_raise": ["Lie flat on your back with hands under your lower hips for support.", "Brace your core gently so your lower back stays comfortable against the floor.", "Lift both legs smoothly until hips flex toward ~90 degrees (bend knees slightly if your back arches).", "Lower your legs slowly under control and stop just before your back lifts."],
         "lat_pulldown": ["Set the thigh pad and use a comfortable grip.", "Sit tall and gently draw your shoulders down.", "Pull the bar toward your upper chest without leaning or swinging.", "Return the bar overhead slowly and with control."],
         "squats": ["Stand with feet about shoulder-width apart.", "Brace gently and sit your hips down between your feet.", "Keep your knees tracking in the same direction as your toes.", "Stand by pushing through the whole foot; use a comfortable depth."],
         "pushups": ["Set hands just outside shoulder width and make a comfortable straight line from head to hips.", "Brace gently and lower with elbows angled slightly back.", "Stop at a range you can control without sagging or pain.", "Press the floor away to return; use an incline if needed."],
@@ -429,16 +431,22 @@ def get_ai_response(message: str,
                   "For chest pain, fainting, severe dizziness, trouble breathing, or immediate danger, contact local emergency services now. "
                   "For ongoing pain or an injury, ask a qualified healthcare professional before training again.")
         reasoning = "Applied a conservative safety response to a symptom or immediate-risk message."
-    elif any(token in question for token in ("how do i", "how to", "form", "perform", "technique")) and exercise:
-        cues = exercise_cues.get(exercise.id)
-        if cues:
-            answer = f"{exercise.name} · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1))
+    elif any(token in question for token in ("how do i", "how to", "form", "perform", "technique")) and (exercise or leg_raise_asked):
+        if leg_raise_asked and not exercise:
+            cues = exercise_cues["leg_raise"]
+            answer = "Leg Raises · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1))
+            answer += "\n\nMain muscles listed: core / lower abs, hip flexors (educational estimate, not a form or injury assessment). Tap **Open in Exercise Guide** below to explore related movements."
+            reasoning = "Matched leg raise question with beginner core form cues."
         else:
-            answer = (f"For {exercise.name}, start with a light or bodyweight variation, use a comfortable range, "
-                      "and move smoothly without swinging. Stop if you feel sharp pain. Ask a qualified trainer "
-                      "to check the setup if you’re unfamiliar with the equipment.")
-        answer += f"\n\nMain muscles listed: {', '.join(exercise.muscles)} (educational estimates, not a form or injury assessment)."
-        reasoning = "Matched the named movement to the exercise catalog and returned beginner setup cues."
+            cues = exercise_cues.get(exercise.id)
+            if cues:
+                answer = f"{exercise.name} · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1))
+            else:
+                answer = (f"For {exercise.name}, start with a light or bodyweight variation, use a comfortable range, "
+                          "and move smoothly without swinging. Stop if you feel sharp pain. Ask a qualified trainer "
+                          "to check the setup if you’re unfamiliar with the equipment.")
+            answer += f"\n\nMain muscles listed: {', '.join(exercise.muscles)} (educational estimates, not a form or injury assessment)."
+            reasoning = "Matched the named movement to the exercise catalog and returned beginner setup cues."
     elif any(token in question for token in ("starting weight", "choose a weight", "how heavy", "what weight should i start")):
         answer = ("Choose a very light load that lets you move smoothly for 8–10 comfortable reps without swinging or changing your form. "
                   "If that feels easy and controlled, add the smallest available increment next time. Don’t test a one-rep maximum; ask a gym trainer to check the setup if you’re unsure.")
@@ -565,13 +573,45 @@ def get_ai_response(message: str,
             answer = (f"Your log shows {state.creatineToday:g} g creatine recorded today." if state.creatineToday
                       else "Your log shows no creatine recorded today.") + " This app only tracks the supplement; creatine is not protein. Follow the product label and ask a qualified professional if you have health concerns."
         reasoning = "Reported the separate creatine log and did not invent a dose."
-    elif any(token in question for token in ("progress", "review", "summary", "analy", "this week")):
-        target = f" against {round(state.proteinTarget)} g" if state.proteinTarget else " with no personal target set"
-        weight = (f" Weight changed {state.weightChange['delta']:+.1f} kg across the saved dates." if state.weightChange else " No two-point weight trend is available.") if age is None or age >= 18 else ""
-        answer = (f"Your saved snapshot: {state.weeklyWorkoutSessions} workout session(s) in the last 7 days; "
-                  f"{round(state.proteinToday)} g protein logged today{target}; {round(state.carbsToday)} g carbs logged; "
-                  f"{state.deviceActivity}{weight} These are only recorded entries, so missing logs do not mean you did nothing.")
-        reasoning = "Summarized available workout, food, device, and dated body records without treating missing logs as zero activity."
+    elif any(token in question for token in ("progress", "review", "summary", "analy", "this week", "check in", "check-in", "how am i doing")):
+        diet = (profile.dietType or "").lower() if profile else ""
+        food_hint = ("paneer, tofu, soy chunks, dal, or curd" if diet in {"veg", "vegetarian"}
+                     else "tofu, soy chunks, dal, rajma, or roasted chana" if diet == "vegan"
+                     else "eggs, chicken/fish, paneer, tofu, or dal")
+        lines = [
+            f"Your connected snapshot ({state.dayOfWeek}, {state.timeOfDay}):",
+            f"- **Training (7d):** {state.weeklyWorkoutSessions}/{state.targetWorkoutDays} workouts · {round(state.weeklyVolume):,} kg weighted volume"
+            + (f" · latest: {state.latestWorkout['name']}" if state.latestWorkout and state.latestWorkout.get("name") else ""),
+        ]
+        if age is not None and age < 18:
+            lines.append("- **Nutrition:** Personal calorie/macro targets are hidden for users under 18. Focus on regular balanced meals.")
+        else:
+            p_rem = max(0, round(state.proteinTarget - state.proteinToday)) if state.proteinTarget else None
+            p_line = f"{round(state.proteinToday)} g logged" + (f" / {round(state.proteinTarget)} g ({p_rem} g left)" if state.proteinTarget else "")
+            c_line = f"{round(state.carbsToday)} g logged" + (f" / {round(state.carbsTarget)} g" if state.carbsTarget else "")
+            lines.append(f"- **Food today:** {state.mealsToday} meal(s) · {round(state.caloriesToday)} kcal · Protein: {p_line} · Carbs: {c_line}")
+            lines.append(f"- **Creatine (separate, not protein):** {state.creatineToday:g} g today")
+            if state.weightChange:
+                lines.append(f"- **Weight trend:** {state.weightChange['initial']:g} kg → {state.weightChange['current']:g} kg ({state.weightChange['delta']:+.1f} kg)")
+            elif profile and profile.height and profile.weight:
+                lines.append(f"- **Saved stats:** {profile.height:g} cm · {profile.weight:g} kg")
+        lines.append(f"- **Recovery & habits:** {state.completedGoodHabits}/{state.totalGoodHabits} habits done · {state.streak}d streak · {state.deviceActivity}")
+
+        tips = []
+        if state.weeklyWorkoutSessions == 0:
+            tips.append("Start with one short 20–30 min workout from **Train** to build momentum this week.")
+        elif state.weeklyWorkoutSessions < state.targetWorkoutDays:
+            tips.append(f"You have {state.targetWorkoutDays - state.weeklyWorkoutSessions} planned workout(s) left this week — keep reps controlled.")
+        if (age is None or age >= 18) and state.proteinTarget and state.proteinToday < state.proteinTarget * 0.7:
+            tips.append(f"Protein is low so far — add a simple serving of {food_hint}.")
+        if state.deviceSleepHours is not None and state.deviceSleepHours < 6.5:
+            tips.append("Sleep estimate looks low — hold weights steady today and prioritize an earlier night.")
+        if not tips:
+            tips.append("Consistency looks solid. Add the smallest weight jump only when reps stay smooth and controlled.")
+        lines.append("\n**Coach next step:** " + " ".join(tips))
+        lines.append("\n*(Recorded entries only; wearable values are estimates.)*")
+        answer = "\n".join(lines)
+        reasoning = "Synthesized workouts, volume, food, protein, carbs, creatine, habits, body stats, and wearable estimates into a real-coach check-in."
     elif any(token in question for token in ("protein", "carb", "calorie", "calories", "what should i eat", "meal", "food")):
         if age is not None and age < 18:
             diet = (profile.dietType or "").lower() if profile else ""

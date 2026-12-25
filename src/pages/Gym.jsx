@@ -13,11 +13,16 @@ import { getTrainingDays, getWeekdayName, saveTrainingDays, WEEKDAYS } from "@/l
 import { getProteinGoal } from "@/lib/calorieGoals";
 import { runPythonCore } from "@/lib/pythonRuntime";
 import { getNextTrainingDay, getScheduleDayLabel, getScheduledWorkout, getTemplateForScheduledWorkout, getTrainingFocusMap, saveTrainingFocus } from "@/lib/trainingProgram";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 const difficultyLabels = ["Easy", "Medium", "Hard"];
 const defaultWorkouts = [];
 const Gym = () => {
-    const [screen, setScreen] = useState("main");
+    const location = useLocation();
+    const [screen, setScreen] = useState(() => new URLSearchParams(location.search).get("guide") === "1" ? "trainer" : "main");
+    useEffect(() => {
+        if (new URLSearchParams(location.search).get("guide") === "1")
+            setScreen("trainer");
+    }, [location.search]);
     const auth = useAuth();
     const navigate = useNavigate();
     const [workouts, setWorkouts] = useState(() => {

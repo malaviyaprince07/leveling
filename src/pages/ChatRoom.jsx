@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Send, User, Zap, MessageSquare, Trash2, Check, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Send, User, Zap, MessageSquare, Trash2, Check, Sparkles, Dumbbell } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { exerciseDatabase } from "@/lib/exerciseDatabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { coachProviders } from "@/lib/offlineCoachProvider";
 import { chatDB, growthDB, habitDB, supplementDB } from "@/lib/localDatabase";
@@ -15,6 +16,27 @@ import { getTrainingDays, getTrainingMode } from "@/lib/trainingSchedule";
 import { getScheduledWorkout } from "@/lib/trainingProgram";
 import { proposeGoalFromRequest } from "@/lib/coachGoalAction";
 import { runPythonCore } from "@/lib/pythonRuntime";
+const DEFAULT_QUICK_PROMPTS = [
+    "Analyze my full progress today",
+    "What should I train today?",
+    "How do I do a bench press?",
+    "How do I do leg raises?",
+    "What should I eat for protein?",
+    "How long should I rest between sets?",
+    "How do I apply progressive overload?",
+    "I feel sore — how should I recover?",
+];
+
+function findGuideMatch(messageText) {
+    const q = String(messageText || "").toLowerCase();
+    if (!/(how (?:do i|to)|form|guide|technique|perform|tutorial|show me)/i.test(q))
+        return null;
+    if (/leg raises?/.test(q))
+        return { id: "dead_bug", label: "Leg Raises & Core" };
+    const matched = exerciseDatabase.find(ex => q.includes(ex.name.toLowerCase()) || q.includes(ex.id.replace(/_/g, " ")));
+    return matched ? { id: matched.id, label: matched.name } : null;
+}
+
 const ChatRoom = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -162,8 +184,15 @@ const ChatRoom = () => {
                     profileContext: auth.profile,
                     workoutMode: getTrainingMode(),
                     activityContext: personalContext.activityContext,
+                    habits: habitDB.getAll(),
+                    supplements: supplementDB.getAll(),
+                    workouts: getWorkoutHistory(),
+                    foods: getNutritionEntries(),
+                    bodyStatsHistory: bodyStatsHistoryDB.getAll(),
+                    wearable: getTodayActivity(),
                     ...personalContext,
                 };
+                const guideMatch = findGuideMatch(next.text);
                 const responsePromise = goalActionReply ? Promise.resolve(goalActionReply) : coachProviders.reply(request);
                 responsePromise.then(response => {
                     if (generation !== chatGenerationRef.current)
@@ -175,6 +204,7 @@ const ChatRoom = () => {
                         content: response,
                         timestamp: new Date().toISOString(),
                         ...(goalAction ? { goalProposal: goalAction.proposal } : {}),
+                        ...(guideMatch ? { exerciseGuide: guideMatch } : {}),
                     };
                     updateMessages([...messagesRef.current, assistantMsg]);
                 }).catch(() => {
@@ -279,6 +309,10 @@ const ChatRoom = () => {
               {msg.goalProposal && (<button onClick={() => saveProposedGoal(msg.id)} disabled={msg.goalSaved} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-default disabled:bg-primary/15 disabled:text-primary">
                   {msg.goalSaved ? <><Check size={14}/> Saved to Growth</> : <><MessageSquare size={14}/> Save goal to Growth</>}
                 </button>)}
+              {msg.exerciseGuide && (<button type="button" onClick={() => navigate(`/gym?guide=1&exercise=${encodeURIComponent(msg.exerciseGuide.id)}`)} className="mt-3 flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-border bg-secondary px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40">
+                  <span className="inline-flex items-center gap-1.5"><Dumbbell size={14}/> Open {msg.exerciseGuide.label} in Exercise Guide</span>
+                  <ArrowRight size={14} className="shrink-0 text-muted-foreground"/>
+                </button>)}
               <p className={`text-[11px] mt-2 ${msg.role === "assistant" ? "text-muted-foreground" : "opacity-70"}`}>{formatTime(msg.timestamp)}</p>
             </div>
           </div>))}
@@ -305,7 +339,7 @@ const ChatRoom = () => {
             <MessageSquare size={13}/> Explore a topic
           </p>
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {persona.suggestions.map((s) => (<button key={s} onClick={() => sendMessage(s)} className="min-h-10 text-xs px-3 rounded-full bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border hover:border-primary/30 whitespace-nowrap flex-shrink-0">
+            {[...new Set([...DEFAULT_QUICK_PROMPTS, ...(persona.suggestions || [])])].map((s) => (<button key={s} onClick={() => sendMessage(s)} className="min-h-10 text-xs px-3 rounded-full bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border hover:border-primary/30 whitespace-nowrap flex-shrink-0">
                 {s}
               </button>))}
           </div>
