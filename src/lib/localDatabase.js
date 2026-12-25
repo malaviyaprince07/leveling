@@ -1,4 +1,5 @@
 import { runPythonCore, runPythonDatabase } from "@/lib/pythonRuntime";
+import { deletePhotoBlob, getPhotoBlob, migrateLocalStoragePhotos, savePhotoBlob } from "@/lib/photoStore";
 
 /** Python/SQLite owns repository rules; this file keeps the existing UI API stable. */
 export const DB_VERSION = "2.0";
@@ -42,6 +43,24 @@ export function getSupplementTotals(date) {
 }
 export const transformDB = {
     ...collection("transformPhotos"),
+    /** Store image payload in IndexedDB and persist only lightweight metadata in localStorage/SQLite. */
+    async addWithPhoto({ id, data, ...metadata }) {
+        const photoId = String(id || `photo-${Date.now()}`);
+        await savePhotoBlob(photoId, data);
+        return call("transformPhotos", "add", { item: { ...metadata, id: photoId, photoId, storedIn: "indexeddb" } });
+    },
+    getPhoto: photoId => getPhotoBlob(photoId),
+    async removeWithPhoto(id) {
+        await deletePhotoBlob(id);
+        return call("transformPhotos", "remove", { id });
+    },
+    async migrateLegacyPhotos() {
+        const existing = call("transformPhotos", "getAll");
+        const { items, movedCount } = await migrateLocalStoragePhotos(existing);
+        if (movedCount > 0)
+            call("transformPhotos", "save", { items });
+        return { movedCount };
+    },
 };
 export const settingsDB = {
     get: () => call("settings", "get"),
