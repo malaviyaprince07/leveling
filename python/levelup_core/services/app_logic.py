@@ -119,6 +119,8 @@ def profile_goal_mode(args: dict[str, Any]) -> str:
 
 
 def _diet_compatible(food: dict[str, Any], diet: str) -> bool:
+    if not isinstance(food, dict):
+        return False
     allowed = food.get("diet", [])
     if diet == "vegan":
         return "vegan" in allowed
@@ -155,7 +157,25 @@ def nutrition_summary(args: dict[str, Any]) -> dict[str, Any]:
         carbs_target = None
     else:
         carbs_target = max(0, _round((calorie_target["targetCalories"] - protein_target * 4 - calorie_target["targetCalories"] * .3) / 4))
-    catalog = args.get("foodCatalog", [])
+    raw_catalog = args.get("foodCatalog", [])
+    if isinstance(raw_catalog, dict):
+        from levelup_core.services.food_db import _serving
+        catalog = []
+        for key, values in raw_catalog.items():
+            if not isinstance(values, dict):
+                continue
+            serving, serving_basis = _serving(values)
+            catalog.append({
+                **values,
+                "name": values.get("name") or str(key).replace("_", " ").title(),
+                "serving": values.get("serving") or serving,
+                "servingBasis": values.get("servingBasis") or serving_basis,
+                "diet": list(values.get("diet") or []),
+            })
+    elif isinstance(raw_catalog, list):
+        catalog = [food for food in raw_catalog if isinstance(food, dict)]
+    else:
+        catalog = []
     query = str(args.get("search", "")).strip().lower()
     visible = [food for food in catalog if _diet_compatible(food, diet) and query in str(food.get("name", "")).lower()]
     templates = [item for item in args.get("mealTemplates", []) if _diet_compatible(item, diet)]

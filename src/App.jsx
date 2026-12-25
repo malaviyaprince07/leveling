@@ -66,7 +66,7 @@ const AppRoutes = () => {
         return () => { void backListener.then(listener => listener.remove()); };
     }, []);
     return (<>
-      <RouteErrorBoundary>
+      <RouteErrorBoundary key={location.pathname}>
       <Routes>
         <Route path="/login" element={<Login />}/>
         <Route path="/onboarding" element={auth.profile && auth.hasCompletedOnboarding ? <Navigate to="/" replace/> : <Onboarding />}/>

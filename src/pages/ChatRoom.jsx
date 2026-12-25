@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Send, User, Zap, MessageSquare, Trash2, Check } from "lucide-react";
+import { ArrowLeft, Send, User, Zap, MessageSquare, Trash2, Check, Sparkles } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { coachProviders } from "@/lib/offlineCoachProvider";

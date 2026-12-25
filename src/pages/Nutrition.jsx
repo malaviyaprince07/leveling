@@ -195,11 +195,13 @@ const Nutrition = () => {
         </section>}
         <div className="space-y-2 pr-1">
           {visibleFoods.map(food => {
-            const is100g = food.serving.startsWith("100");
-            const serving = unit === "imperial" && is100g ? "3.5 oz" : food.serving;
-            const portion = unit === "imperial" && is100g ? "per 3.5 oz (100 g)" : food.servingBasis;
+            const baseServing = String(food.serving || food.unit || "1 serving");
+            const is100g = baseServing.startsWith("100");
+            const serving = unit === "imperial" && is100g ? "3.5 oz" : baseServing;
+            const portion = unit === "imperial" && is100g ? "per 3.5 oz (100 g)" : (food.servingBasis || `per ${baseServing}`);
             const nutrition = runPythonCore("detectFoodNutrition", { name: food.name, quantity: serving });
-            return <div key={food.name} className="flex items-center gap-3 rounded-xl bg-secondary/40 p-3"><div className="min-w-0 flex-1"><p className="text-xs font-semibold capitalize">{food.name}</p><p className="text-[11px] text-muted-foreground mt-1">{portion} · ~{nutrition.protein} g protein · ~{nutrition.calories} kcal</p><p className="text-[11px] text-muted-foreground/80 mt-0.5">Suitable for: {food.diet.join(", ")} · estimate</p></div><button onClick={() => addFood(food.name, serving)} aria-label={`Log ${food.name}`} className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Check size={15}/></button></div>;
+            const diets = Array.isArray(food.diet) ? food.diet.join(", ") : "all diets";
+            return <div key={food.name} className="flex items-center gap-3 rounded-xl bg-secondary/40 p-3"><div className="min-w-0 flex-1"><p className="text-xs font-semibold capitalize">{food.name}</p><p className="text-[11px] text-muted-foreground mt-1">{portion} · ~{nutrition.protein} g protein · ~{nutrition.calories} kcal</p><p className="text-[11px] text-muted-foreground/80 mt-0.5">Suitable for: {diets} · estimate</p></div><button onClick={() => addFood(food.name, serving)} aria-label={`Log ${food.name}`} className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Check size={15}/></button></div>;
         })}
           {filteredFoods.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">No food found. Add its package or recipe values below.</p>}
         </div>
