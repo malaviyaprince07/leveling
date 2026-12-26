@@ -32,9 +32,9 @@ function findGuideMatch(messageText) {
     if (!/(how (?:do i|to)|form|guide|technique|perform|tutorial|show me)/i.test(q))
         return null;
     if (/leg raises?/.test(q))
-        return { id: "dead_bug", label: "Leg Raises & Core" };
-    const matched = exerciseDatabase.find(ex => q.includes(ex.name.toLowerCase()) || q.includes(ex.id.replace(/_/g, " ")));
-    return matched ? { id: matched.id, label: matched.name } : null;
+        return { id: "Dead Bug", label: "Leg Raises & Core" };
+    const matched = exerciseDatabase.find(ex => q.includes(ex.name.toLowerCase()) || (ex.id && q.includes(ex.id.replace(/_/g, " "))));
+    return matched ? { id: matched.id || matched.name, label: matched.name } : null;
 }
 
 const ChatRoom = () => {
@@ -150,7 +150,7 @@ const ChatRoom = () => {
         setInput("");
         setIsTyping(true);
         usageAnalytics.track("chat", "chat_message", { persona: persona.id, length: text.length });
-        const processNextResponse = () => {
+        const processNextResponse = async () => {
             if (processingRef.current)
                 return;
             const next = responseQueueRef.current.shift();
@@ -160,21 +160,19 @@ const ChatRoom = () => {
             }
             processingRef.current = true;
             const generation = chatGenerationRef.current;
-            const personalContext = buildPersonalCoachContext();
-            const goalAction = proposeGoalFromRequest(next.text, {
-                personaId: persona.id,
-                ageBand: personalContext.ageBand,
-                trainingDayCount: personalContext.trainingDayCount,
-                trainingDayNames: personalContext.trainingDayNames,
-                loggedMealDaysThisWeek: personalContext.loggedMealDaysThisWeek,
-                activeGoals: personalContext.activeGoals,
-            });
-            const goalActionReply = goalAction
-                ? `${goalAction.rationale}\n\nSuggested goal: **${goalAction.proposal.title}**\n\n${goalAction.proposal.description}\n\nSave it to Growth only if this feels realistic for you.`
-                : null;
-            responseTimerRef.current = setTimeout(() => {
-                if (generation !== chatGenerationRef.current)
-                    return;
+            try {
+                const personalContext = buildPersonalCoachContext();
+                const goalAction = proposeGoalFromRequest(next.text, {
+                    personaId: persona.id,
+                    ageBand: personalContext.ageBand,
+                    trainingDayCount: personalContext.trainingDayCount,
+                    trainingDayNames: personalContext.trainingDayNames,
+                    loggedMealDaysThisWeek: personalContext.loggedMealDaysThisWeek,
+                    activeGoals: personalContext.activeGoals,
+                });
+                const goalActionReply = goalAction
+                    ? `${goalAction.rationale}\n\nSuggested goal: **${goalAction.proposal.title}**\n\n${goalAction.proposal.description}\n\nSave it to Growth only if this feels realistic for you.`
+                    : null;
                 const request = {
                     message: next.text,
                     conversation: next.context.map(({ role, content }) => ({ role, content })),
@@ -193,40 +191,58 @@ const ChatRoom = () => {
                     ...personalContext,
                 };
                 const guideMatch = findGuideMatch(next.text);
-                const responsePromise = goalActionReply ? Promise.resolve(goalActionReply) : coachProviders.reply(request);
-                responsePromise.then(response => {
-                    if (generation !== chatGenerationRef.current)
-                        return;
-                    setCoachStatus(getCoachRuntimeStatus());
-                    const assistantMsg = {
+                const replyWithTimeout = async () => {
+                    if (goalActionReply)
+                        return goalActionReply;
+                    let timeoutId;
+                    const timeoutPromise = new Promise((_, reject) => {
+                        timeoutId = setTimeout(() => reject(new Error("Coach response timed out.")), 15000);
+                    });
+                    try {
+                        return await Promise.race([coachProviders.reply(request), timeoutPromise]);
+                    }
+                    catch {
+                        return await coachProviders.offline.reply(request);
+                    }
+                    finally {
+                        if (timeoutId)
+                            clearTimeout(timeoutId);
+                    }
+                };
+                const response = await replyWithTimeout();
+                if (generation !== chatGenerationRef.current)
+                    return;
+                setCoachStatus(getCoachRuntimeStatus());
+                const assistantMsg = {
+                    id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+                    role: "assistant",
+                    content: response,
+                    timestamp: new Date().toISOString(),
+                    ...(goalAction ? { goalProposal: goalAction.proposal } : {}),
+                    ...(guideMatch ? { exerciseGuide: guideMatch } : {}),
+                };
+                updateMessages([...messagesRef.current, assistantMsg]);
+            }
+            catch {
+                if (generation !== chatGenerationRef.current)
+                    return;
+                setCoachStatus(getCoachRuntimeStatus());
+                updateMessages([...messagesRef.current, {
                         id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
                         role: "assistant",
-                        content: response,
+                        content: "I couldn't prepare a reply just now. Your saved chat is safe—try sending that message again.",
                         timestamp: new Date().toISOString(),
-                        ...(goalAction ? { goalProposal: goalAction.proposal } : {}),
-                        ...(guideMatch ? { exerciseGuide: guideMatch } : {}),
-                    };
-                    updateMessages([...messagesRef.current, assistantMsg]);
-                }).catch(() => {
-                    if (generation !== chatGenerationRef.current)
-                        return;
-                    setCoachStatus(getCoachRuntimeStatus());
-                    updateMessages([...messagesRef.current, {
-                            id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
-                            role: "assistant",
-                            content: "I couldn't prepare a reply just now. Your saved chat is safe—try sending that message again.",
-                            timestamp: new Date().toISOString(),
-                        }]);
-                }).finally(() => {
-                    if (generation !== chatGenerationRef.current)
-                        return;
+                    }]);
+            }
+            finally {
+                if (generation === chatGenerationRef.current) {
                     processingRef.current = false;
                     responseTimerRef.current = null;
-                    processNextResponse();
-                });
-            }, 450 + Math.random() * 350);
+                    void processNextResponse();
+                }
+            }
         };
-        processNextResponse();
+        void processNextResponse();
     };
     const handleSubmit = (e) => {
         e.preventDefault();

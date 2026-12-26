@@ -609,7 +609,7 @@ def get_ai_response(message: str,
         if not tips:
             tips.append("Consistency looks solid. Add the smallest weight jump only when reps stay smooth and controlled.")
         lines.append("\n**Coach next step:** " + " ".join(tips))
-        lines.append("\n*(Recorded entries only; wearable values are estimates.)*")
+        lines.append("\n_(Recorded entries only; wearable values are estimates.)_")
         answer = "\n".join(lines)
         reasoning = "Synthesized workouts, volume, food, protein, carbs, creatine, habits, body stats, and wearable estimates into a real-coach check-in."
     elif any(token in question for token in ("protein", "carb", "calorie", "calories", "what should i eat", "meal", "food")):

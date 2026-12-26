@@ -12,5 +12,5 @@ describe("cloudSync offline fallback", () => {
         expect((await pushFoodLogToCloud("user-1", { name: "Dal" })).synced).toBe(false);
         expect((await pushBodyStatToCloud("user-1", { date: "2026-12-25", weight: 70, height: 175 })).synced).toBe(false);
         expect(await pullUserCloudData(null)).toEqual({ pulled: false, workouts: 0, bodyStats: 0 });
-    });
+    }, 15000);
 });

@@ -410,8 +410,9 @@ const Gym = () => {
     }, [screen, activeWorkout?.id, activeWorkoutName, activeCompletedExercises, activeTotalExercises, auth.profile, workoutDayType, workoutMode, trainingDays, recentWorkoutContext, recentNutritionContext]);
     // Trainer screen
     if (screen === "trainer") {
+        const initialExerciseId = new URLSearchParams(location.search).get("exercise") || "";
         return (<div className="mx-auto max-w-3xl px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-28">
-        <GymTrainer workoutMode={workoutMode} onBack={() => setScreen("main")}/>
+        <GymTrainer workoutMode={workoutMode} initialExerciseId={initialExerciseId} onBack={() => setScreen("main")}/>
       </div>);
     }
     // Workout history

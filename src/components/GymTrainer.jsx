@@ -2,9 +2,14 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Dumbbell } from "lucide-react";
 import { exerciseDatabase } from "@/lib/exerciseDatabase";
 const labels = { chest: "Chest", back: "Back", legs: "Legs", shoulders: "Shoulders", arms: "Arms", core: "Core", cardio: "Cardio", full_body: "Full body" };
-export default function GymTrainer({ onBack, workoutMode }) {
-    const [category, setCategory] = useState(null);
-    const [exercise, setExercise] = useState(null);
+export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
+    const normalizeKey = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    const targetKey = normalizeKey(initialExerciseId);
+    const initialExercise = targetKey
+        ? exerciseDatabase.find(item => normalizeKey(item.id) === targetKey || normalizeKey(item.name) === targetKey) || null
+        : null;
+    const [category, setCategory] = useState(initialExercise?.category || null);
+    const [exercise, setExercise] = useState(initialExercise);
     const exercises = workoutMode === "home" ? exerciseDatabase.filter(item => item.equipment === "bodyweight" || item.equipment === "none") : exerciseDatabase;
     const categories = Object.keys(labels).filter(key => exercises.some(item => item.category === key));
     if (exercise)

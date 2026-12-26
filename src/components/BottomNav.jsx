@@ -9,7 +9,7 @@ const tabs = [
 const BottomNav = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    return (<nav aria-label="Main navigation" className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/98">
+    return (<nav aria-label="Main navigation" className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-lg shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
       <div className="mx-auto flex max-w-5xl items-center justify-around px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {tabs.map((tab) => {
             const active = tab.path === "/" ? location.pathname === "/" : tab.path.startsWith("/chat") ? location.pathname.startsWith("/chat") : location.pathname.startsWith(tab.path);

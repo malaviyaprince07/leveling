@@ -9,6 +9,7 @@ import LevelUpAnimation from "@/components/LevelUpAnimation";
 import XPNotification from "@/components/XPNotification";
 import ActivityStatsCard from "@/components/ActivityStatsCard";
 import HomeBodyMeasurements from "@/components/HomeBodyMeasurements";
+import HomeProgressHistory from "@/components/HomeProgressHistory";
 import { dailyStatsDB, supplementDB } from "@/lib/localDatabase";
 import { pushFoodLogToCloud } from "@/lib/cloudSync";
 import { runPythonCore } from "@/lib/pythonRuntime";
@@ -130,6 +131,8 @@ const Dashboard = () => {
       </section>
 
       <ActivityStatsCard profile={profile}/>
+
+      <HomeProgressHistory isAdult={isAdult} refreshKey={`${proteinLogged}-${workoutsThisWeek}`}/>
 
       <HomeBodyMeasurements />
 

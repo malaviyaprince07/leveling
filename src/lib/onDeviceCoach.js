@@ -14,7 +14,7 @@ export const MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B-int
 export const MODEL_SIZE_MB = 347;
 const MAX_OUTPUT_TOKENS = 192;
 const COACH_TEMPERATURE = 0.25;
-const INFERENCE_TIMEOUT_MS = 60000;
+const INFERENCE_TIMEOUT_MS = 15000;
 /** Describes the last provider that actually answered, rather than the saved preference. */
 export const getCoachRuntimeStatus = () => {
     try {
