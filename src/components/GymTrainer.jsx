@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Dumbbell, Pause, Play, Wind } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Dumbbell, ExternalLink, Image as ImageIcon, Pause, Play, Wind, Youtube } from "lucide-react";
 import { exerciseDatabase } from "@/lib/exerciseDatabase";
 import { getStepBreathCue } from "@/lib/breathCues";
+import { getRealExerciseImage, getRealPhotoSearchUrl, getYouTubeTutorialUrl } from "@/lib/exerciseMedia";
 import ExerciseStepVisual, { breathBadgeClasses } from "@/components/ExerciseStepVisual";
 
 const labels = {
@@ -15,18 +16,6 @@ const labels = {
     cardio: "Cardio",
     full_body: "Full body",
 };
-
-function getStudioSheet(exerciseName = "") {
-    const lower = String(exerciseName).toLowerCase();
-    if (/pushup/.test(lower)) {
-        return {
-            src: "/images/guides/pushup_progression.jpg",
-            alt: "4-step continuous studio pushup progression showing the same person on the same mat",
-            caption: "4-step studio sequence · Same person, mat & camera angle",
-        };
-    }
-    return null;
-}
 
 export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
     const normalizeKey = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -63,7 +52,9 @@ export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
     if (exercise) {
         const currentStepText = exercise.instructions[activeStep] || "";
         const currentBreath = getStepBreathCue(exercise, currentStepText, activeStep, stepCount);
-        const studioSheet = getStudioSheet(exercise.name);
+        const realImage = getRealExerciseImage(exercise);
+        const youtubeUrl = getYouTubeTutorialUrl(exercise);
+        const photoSearchUrl = getRealPhotoSearchUrl(exercise);
 
         return (<div className="mx-auto max-w-2xl space-y-5">
         <button onClick={() => setExercise(null)} className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground"><ArrowLeft size={16}/>All exercises</button>
@@ -73,41 +64,75 @@ export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
           <p className="mt-2 text-xs text-muted-foreground">{labels[exercise.category]} · {exercise.equipment} · {exercise.difficulty} · {stepCount} steps</p>
         </header>
 
-        {/* Interactive Continuous Pose Player */}
-        <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
-          <ExerciseStepVisual
-            exercise={exercise}
-            stepText={currentStepText}
-            stepIndex={activeStep}
-            totalSteps={stepCount}
-            breathCue={currentBreath}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-foreground">{currentStepText}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Wind size={12}/> <strong>{currentBreath.label}:</strong> {currentBreath.note}
-              </p>
+        {/* Real studio image FIRST whenever available */}
+        {realImage && (<section className="overflow-hidden rounded-3xl border border-border bg-card">
+            <img src={realImage.src} alt={realImage.alt} className="w-full object-cover" loading="eager"/>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11px] text-muted-foreground">
+              <span>{realImage.caption}</span>
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${breathBadgeClasses(currentBreath.phase)}`}>
+                {currentBreath.phase === "inhale" ? "↑ " : currentBreath.phase === "exhale" ? "↓ " : "⇄ "}
+                {currentBreath.label}
+              </span>
             </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <button type="button" onClick={() => setActiveStep(prev => (prev - 1 + stepCount) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
-              <ChevronLeft size={14}/> Prev
-            </button>
-            <button type="button" onClick={() => setPlaying(prev => !prev)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90">
-              {playing ? <><Pause size={13}/> Pause sequence</> : <><Play size={13}/> Play sequence</>}
-            </button>
-            <button type="button" onClick={() => setActiveStep(prev => (prev + 1) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
-              Next <ChevronRight size={14}/>
-            </button>
-          </div>
-        </section>
-
-        {/* Optional High-Res Studio Illustration Sequence */}
-        {studioSheet && (<section className="overflow-hidden rounded-3xl border border-border bg-card">
-            <img src={studioSheet.src} alt={studioSheet.alt} className="w-full object-cover" loading="lazy"/>
-            <p className="px-4 py-2.5 text-[11px] text-muted-foreground">{studioSheet.caption}</p>
           </section>)}
+
+        {/* Interactive 2D/3D Pose Player — primary when no real image yet, secondary otherwise */}
+        {realImage ? (
+          <details className="rounded-3xl border border-border bg-card p-4">
+            <summary className="cursor-pointer list-none text-xs font-semibold text-foreground">
+              Open interactive 2D / 3D step model ({stepCount} steps)
+            </summary>
+            <div className="mt-3 space-y-3">
+              <ExerciseStepVisual
+                exercise={exercise}
+                stepText={currentStepText}
+                stepIndex={activeStep}
+                totalSteps={stepCount}
+                breathCue={currentBreath}
+              />
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" onClick={() => setActiveStep(prev => (prev - 1 + stepCount) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
+                  <ChevronLeft size={14}/> Prev
+                </button>
+                <button type="button" onClick={() => setPlaying(prev => !prev)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90">
+                  {playing ? <><Pause size={13}/> Pause</> : <><Play size={13}/> Play</>}
+                </button>
+                <button type="button" onClick={() => setActiveStep(prev => (prev + 1) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
+                  Next <ChevronRight size={14}/>
+                </button>
+              </div>
+            </div>
+          </details>
+        ) : (
+          <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
+            <ExerciseStepVisual
+              exercise={exercise}
+              stepText={currentStepText}
+              stepIndex={activeStep}
+              totalSteps={stepCount}
+              breathCue={currentBreath}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-foreground">{currentStepText}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Wind size={12}/> <strong>{currentBreath.label}:</strong> {currentBreath.note}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button type="button" onClick={() => setActiveStep(prev => (prev - 1 + stepCount) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
+                <ChevronLeft size={14}/> Prev
+              </button>
+              <button type="button" onClick={() => setPlaying(prev => !prev)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90">
+                {playing ? <><Pause size={13}/> Pause sequence</> : <><Play size={13}/> Play sequence</>}
+              </button>
+              <button type="button" onClick={() => setActiveStep(prev => (prev + 1) % stepCount)} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
+                Next <ChevronRight size={14}/>
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Numbered Step Walkthrough with Mini Pose & Breath Badges */}
         <section className="overflow-hidden rounded-3xl border border-border bg-card">
@@ -149,6 +174,32 @@ export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
           </ol>
         </section>
 
+        {/* Real Video Tutorial & Real Photo Reference Links (at bottom of EVERY exercise) */}
+        <section className="space-y-2.5 rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-semibold text-foreground">Real video tutorial &amp; photo references</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <a
+              href={youtubeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
+            >
+              <span className="inline-flex items-center gap-2"><Youtube size={16}/> Watch YouTube tutorial</span>
+              <ExternalLink size={13} className="shrink-0 opacity-85"/>
+            </a>
+            <a
+              href={photoSearchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-secondary px-4 py-2.5 text-xs font-semibold text-foreground transition hover:bg-secondary/80"
+            >
+              <span className="inline-flex items-center gap-2"><ImageIcon size={15}/> View real step photos</span>
+              <ExternalLink size={13} className="shrink-0 text-muted-foreground"/>
+            </a>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Opens external YouTube / image search when you are online. All written steps and breathing cues work 100% offline.</p>
+        </section>
+
         <section className="rounded-2xl border border-border bg-secondary/35 p-4">
           <p className="flex items-center gap-2 text-xs font-semibold"><Dumbbell size={14}/> Muscle focus · educational estimate</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -168,7 +219,7 @@ export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
             <ExerciseStepVisual exercise={item} stepText={item.instructions[0] || ""} stepIndex={0} totalSteps={item.instructions.length} compact/>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{item.name}</span>
-              <span className="mt-1 block text-[11px] text-muted-foreground">{item.equipment} · {item.difficulty} · {item.instructions.length} steps with breath cues</span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">{item.equipment} · {item.difficulty} · {item.instructions.length} steps + YouTube tutorial</span>
             </span>
             <ArrowRight size={16} className="text-muted-foreground"/>
           </button>
@@ -180,7 +231,7 @@ export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
       <header>
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-muted-foreground">{workoutMode === "home" ? "At-home" : "Gym"} reference</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">Exercise guide</h2>
-        <p className="mt-2 text-xs text-muted-foreground">Choose a movement for step-by-step continuous poses, inhale/exhale breathing cues, and setup guidance.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Real photo sequences, inhale/exhale breathing cues, YouTube tutorials, and 2D/3D step guides for all 129 movements.</p>
       </header>
       <div className="grid grid-cols-2 gap-3">
         {categories.map(key => {
