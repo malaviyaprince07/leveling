@@ -60,11 +60,9 @@ const SURYA_SEQUENCE = [
     "cobra", "downDog", "lowLunge", "forwardFold", "archUp", "prayer",
 ];
 
-/** Exercises that benefit especially from 3D angle inspection (hip/knee/elbow/rotation depth). */
-export function supports3DView(exercise) {
-    const name = String(exercise?.name || "").toLowerCase();
-    const cat = String(exercise?.category || "").toLowerCase();
-    return cat === "yoga" || /squat|lunge|pushup|dand|baithak|bridge|clamshell|bird-dog|dead bug|pilates|plank|deadlift|row|press|skater|wall sit/.test(name);
+/** Fast offline 3D View is enabled for all yoga, home, and gym exercises. */
+export function supports3DView() {
+    return true;
 }
 
 function getPoseKey(exercise, stepText = "", stepIndex = 0, totalSteps = 1) {
