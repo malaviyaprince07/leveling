@@ -4,7 +4,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { getLocalDateKey, getNutritionEntries } from "@/lib/foodDatabase";
 import { getWorkoutHistory } from "@/lib/workoutUtils";
-import { getTrainingDays } from "@/lib/trainingSchedule";
+import { getTrainingDays, getTrainingMode } from "@/lib/trainingSchedule";
+import { getScheduledWorkout } from "@/lib/trainingProgram";
 import LevelUpAnimation from "@/components/LevelUpAnimation";
 import XPNotification from "@/components/XPNotification";
 import ActivityStatsCard from "@/components/ActivityStatsCard";
@@ -27,7 +28,9 @@ const Dashboard = () => {
     const { mealTimesLogged, foodMacros, supplementTotals, proteinLogged, proteinTarget,
         carbTarget, proteinProgressPercent, carbProgressPercent, workoutsThisWeek, lastWorkout } = summary;
     const isAdult = !profile || (profile.age ?? 18) >= 18;
-    const targetDays = getTrainingDays(profile?.gymFrequency || (profile?.activityLevel === "Advanced" ? 5 : profile?.activityLevel === "Intermediate" ? 4 : 3)).length;
+    const trainingDays = getTrainingDays(profile?.gymFrequency || (profile?.activityLevel === "Advanced" ? 5 : profile?.activityLevel === "Intermediate" ? 4 : 3));
+    const targetDays = trainingDays.length;
+    const todaySchedule = getScheduledWorkout(trainingDays, new Date().getDay(), getTrainingMode());
     const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
     let weeklyVolumeKg = 0;
     let bestLift = null;
@@ -84,11 +87,19 @@ const Dashboard = () => {
       <section className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="absolute inset-y-0 left-0 w-1 bg-foreground" aria-hidden="true"/>
         <div className="relative pl-2">
-          <p className="text-xs font-medium text-muted-foreground">Your next step</p>
-          <h2 className="mt-3 max-w-xl text-xl font-semibold tracking-tight sm:text-2xl">Start with a beginner full-body workout</h2>
-          <p className="mt-3 max-w-md text-sm text-muted-foreground">A short, guided plan. No fitness experience or complicated split needed. Choose a comfortable weight and learn as you go.</p>
+          <p className="text-xs font-medium text-muted-foreground">{todaySchedule?.isTrainingDay ? "Today's scheduled plan" : "Recovery day"}</p>
+          <h2 className="mt-3 max-w-xl text-xl font-semibold tracking-tight sm:text-2xl">
+            {todaySchedule?.isTrainingDay
+                ? (todaySchedule.focus ? `${todaySchedule.focus} workout` : "Start with a beginner full-body workout")
+                : "Rest & light movement today"}
+          </h2>
+          <p className="mt-3 max-w-md text-sm text-muted-foreground">
+            {todaySchedule?.isTrainingDay
+                ? "Connected to your weekly split and coaching plan. Choose a comfortable weight and log each set."
+                : "Your split marks today for recovery. Take a walk, hydrate, or open Train if you want an optional session."}
+          </p>
           <button onClick={() => navigate("/gym")} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            <Dumbbell size={16}/> See today's workout <ArrowRight size={14}/>
+            <Dumbbell size={16}/> {todaySchedule?.isTrainingDay ? "See today's workout" : "Open Train"} <ArrowRight size={14}/>
           </button>
         </div>
       </section>

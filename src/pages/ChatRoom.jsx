@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { exerciseDatabase } from "@/lib/exerciseDatabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { coachProviders } from "@/lib/offlineCoachProvider";
-import { chatDB, growthDB, habitDB, supplementDB } from "@/lib/localDatabase";
+import { chatDB, dailyStatsDB, growthDB, habitDB, supplementDB } from "@/lib/localDatabase";
 import { getPersona } from "@/lib/aiPersonas";
 import { usageAnalytics } from "@/lib/usageAnalytics";
 import { getTodayActivity } from "@/lib/activityHealth";
@@ -188,6 +188,7 @@ const ChatRoom = () => {
                     foods: getNutritionEntries(),
                     bodyStatsHistory: bodyStatsHistoryDB.getAll(),
                     wearable: getTodayActivity(),
+                    waterMl: Number(dailyStatsDB.getToday()?.waterMl) || 0,
                     ...personalContext,
                 };
                 const guideMatch = findGuideMatch(next.text);

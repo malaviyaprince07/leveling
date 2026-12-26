@@ -26,7 +26,11 @@ function localCoachPayload(request = {}) {
         foods: request.foods || [],
         body_stats: request.bodyStatsHistory || [],
         wearable: request.wearable || null,
-        xp_state: request.xpState || {},
+        xp_state: {
+            ...(request.xpState || {}),
+            waterMl: request.waterMl ?? 0,
+            todaySchedule: request.todaySchedule || null,
+        },
     };
 }
 

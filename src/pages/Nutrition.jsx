@@ -4,9 +4,10 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { getLocalDateKey, getNutritionEntries } from "@/lib/foodDatabase";
 import { nutritionLogDB, supplementDB } from "@/lib/localDatabase";
+import { pushFoodLogToCloud } from "@/lib/cloudSync";
 import { runPythonCore } from "@/lib/pythonRuntime";
 const Nutrition = () => {
-    const { profile } = useAuth();
+    const { profile, sessionUser } = useAuth();
     const navigate = useNavigate();
     const diet = profile?.dietType || "nonveg";
     const [search, setSearch] = useState("");
@@ -39,6 +40,8 @@ const Nutrition = () => {
             : action === "update" ? nutritionLogDB.update(data.id, data.updates)
                 : nutritionLogDB.remove(data.id);
         setSavedFoods(entries);
+        if (action === "add" && data.entry)
+            void pushFoodLogToCloud(sessionUser?.id, data.entry);
         return { ok: true, entries };
     };
     const addSupplement = (event) => {
@@ -55,6 +58,8 @@ const Nutrition = () => {
         const next = [...supplementDB.getAll(), entry];
         supplementDB.save(next);
         setSupplements(next);
+        if (Number(entry.proteinGrams) > 0)
+            void pushFoodLogToCloud(sessionUser?.id, entry);
         setSupplementAmount("");
         setMessage(`${entry.name} logged. Protein tracking uses label protein grams.`);
     };

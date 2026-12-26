@@ -394,6 +394,13 @@ def get_ai_response(message: str,
     name = profile.name.strip() if profile and profile.name else "there"
     age = profile.age if profile else None
     persona_id = persona_id if persona_id in PERSONAS else "coach"
+    water_ml = int((xp_state or {}).get("waterMl") or 0)
+    today_schedule = (xp_state or {}).get("todaySchedule") or {}
+    cardio_minutes_7d = sum(
+        int(w.get("duration") or 0)
+        for w in (workouts or [])
+        if str(w.get("type") or "").lower() == "cardio"
+    )
 
     exercise = next((item for item in get_all_exercises()
                      if item.name.lower() in question or item.id.replace("_", " ") in question), None)
@@ -474,10 +481,11 @@ def get_ai_response(message: str,
                   "Light walking, hydration, and normal sleep usually help you feel better. "
                   "If soreness is sharp, one-sided, swelling, or keeps getting worse instead of easing, stop training that area and check with a healthcare professional.")
         reasoning = "Matched a soreness or recovery question while keeping red-flag symptoms conservative."
-    elif any(token in question for token in ("water", "hydrat")):
-        answer = ("Drink to thirst throughout the day and sip water before, during, and after workouts—especially in warm weather or if you sweat heavily. "
+    elif any(token in question for token in ("water", "hydrat", "drink")):
+        water_note = f"You have {water_ml} ml water logged today on Home. " if water_ml > 0 else "No water is logged yet today on Home. "
+        answer = (f"{water_note}Drink to thirst throughout the day and sip water before, during, and after workouts—especially in warm weather or if you sweat heavily. "
                   "Pale-yellow urine is a simple general check. There’s no single liter target that fits every body size or climate.")
-        reasoning = "Matched a hydration question with simple, non-prescriptive guidance."
+        reasoning = "Matched a hydration question with today's logged water intake and non-prescriptive guidance."
     elif any(token in question for token in ("missed workout", "missed a day", "skip", "skipped", "busy", "no time", "consistency")):
         answer = ("Don’t try to punish yourself or double up workouts. Just pick up with your next planned session—or do a shorter 15–20 minute version (2–3 main exercises, 2 sets each) when time is tight. "
                   "Consistent imperfect weeks beat quitting until the schedule is perfect.")
@@ -537,15 +545,18 @@ def get_ai_response(message: str,
     elif any(token in question for token in ("gym today", "workout today", "what workout", "what should i train", "today's workout")):
         weekday_sunday_zero = (datetime.now().weekday() + 1) % 7
         training_days = get_training_days(profile)
+        focus_label = today_schedule.get("focus") if isinstance(today_schedule, dict) else None
         if weekday_sunday_zero not in training_days:
             next_day = next((day for offset in range(1, 8)
                              if (day := (weekday_sunday_zero + offset) % 7) in training_days), None)
             next_label = get_weekday_name(next_day) if next_day is not None else "your next planned day"
             answer = f"Today is a recovery day in your {len(training_days)}-day plan. Rest, or take an easy walk if you feel like moving. Your next scheduled session is {next_label}; there’s no need to make up a missed workout."
         else:
-            answer = (f"Today is one of your {len(training_days)} planned training days. Choose the saved session in Train, "
+            focus_part = f" ({focus_label})" if focus_label else ""
+            latest_part = (f" Your last logged session was {state.latestWorkout['name']}." if state.latestWorkout and state.latestWorkout.get("name") else "")
+            answer = (f"Today is one of your {len(training_days)} planned training days{focus_part}.{latest_part} Choose the saved session in Train, "
                       "start with an easy warm-up, and use a load that lets you keep controlled reps. You can stop before failure; don’t train through sharp pain.")
-        reasoning = "Checked the current weekday against the profile’s planned training days."
+        reasoning = "Checked the current weekday against the profile’s planned training days and recent workout history."
     elif any(token in question for token in ("sleep", "steps", "wearable", "active calories", "activity minutes")):
         if state.deviceSleepHours is not None and "sleep" in question:
             answer = f"Your synced device summary reports {state.deviceSleepHours:g} hours of sleep. Wearable sleep and activity are estimates; compare trends over several nights rather than treating one reading as a diagnosis."
@@ -595,7 +606,7 @@ def get_ai_response(message: str,
                 lines.append(f"- **Weight trend:** {state.weightChange['initial']:g} kg → {state.weightChange['current']:g} kg ({state.weightChange['delta']:+.1f} kg)")
             elif profile and profile.height and profile.weight:
                 lines.append(f"- **Saved stats:** {profile.height:g} cm · {profile.weight:g} kg")
-        lines.append(f"- **Recovery & habits:** {state.completedGoodHabits}/{state.totalGoodHabits} habits done · {state.streak}d streak · {state.deviceActivity}")
+        lines.append(f"- **Recovery & habits:** {state.completedGoodHabits}/{state.totalGoodHabits} habits done · {state.streak}d streak · Water: {water_ml} ml · {cardio_minutes_7d}m cardio (7d) · {state.deviceActivity}")
 
         tips = []
         if state.weeklyWorkoutSessions == 0:
@@ -622,7 +633,9 @@ def get_ai_response(message: str,
         else:
             diet = (profile.dietType or "").lower() if profile else ""
             options = "dal, tofu, soy chunks, paneer, yogurt, eggs, or meat/fish if you eat them" if diet in {"nonveg", "omnivore", "non-vegetarian"} else "dal, tofu, soy chunks, paneer, and yogurt" if diet in {"veg", "vegetarian"} else "dal, tofu, soy chunks, beans, and nuts"
-            answer = f"Keep it simple: pair rice, roti, bread, or oats with a protein you enjoy, such as {options}. Choose a portion that feels comfortable, and use your food label or recipe for more accurate logged values."
+            gap_note = (f" You have {max(0, round(state.proteinTarget - state.proteinToday))} g protein left toward today's {round(state.proteinTarget)} g guide."
+                        if state.proteinTarget else "")
+            answer = f"Keep it simple: pair rice, roti, bread, or oats with a protein you enjoy, such as {options}.{gap_note} Choose a portion that feels comfortable, and use your food label or recipe for more accurate logged values."
         reasoning = "Used age-appropriate nutrition guidance and the saved diet preference; no calorie estimate was invented."
     elif question in {"more", "why", "why?", "explain", "tell me more", "what about that?"} and previous_assistant:
         answer = f"A little more on that: {previous_assistant[:500]}\n\nKeep the next step comfortable and specific to your schedule. Which part would you like me to expand?"
