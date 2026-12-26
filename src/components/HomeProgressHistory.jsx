@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Activity, Apple, CalendarDays, Dumbbell, Flame } from "lucide-react";
+import { Activity, Apple, CalendarDays, ChevronDown, ChevronUp, Dumbbell, Flame } from "lucide-react";
 import { getLocalDateKey, getNutritionEntries } from "@/lib/foodDatabase";
 import { getWorkoutHistory } from "@/lib/workoutUtils";
 import { supplementDB, wearableDB } from "@/lib/localDatabase";
@@ -137,6 +137,7 @@ function sumBucket(dailyMap, keys) {
 export default function HomeProgressHistory({ isAdult = true, refreshKey = 0 }) {
     const [range, setRange] = useState("days"); // "days" | "week" | "month"
     const [metric, setMetric] = useState(isAdult ? "protein" : "training");
+    const [showDetails, setShowDetails] = useState(false);
 
     const { buckets, totals, dayCount } = useMemo(() => {
         const dailyMap = buildDailyMap();
@@ -245,50 +246,15 @@ export default function HomeProgressHistory({ isAdult = true, refreshKey = 0 }) 
         </div>
       </div>
 
-      {/* Totals grid */}
-      <div className={`grid gap-3 ${isAdult ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
-        {isAdult && (<>
-            <div className="rounded-xl bg-secondary/50 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Apple size={13}/> Protein</div>
-              <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.protein).toLocaleString()} g</p>
-              <p className="text-[11px] text-muted-foreground">~{Math.round(totals.protein / dayCount)} g/day</p>
-            </div>
-            <div className="rounded-xl bg-secondary/50 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Apple size={13}/> Carbs</div>
-              <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.carbs).toLocaleString()} g</p>
-              <p className="text-[11px] text-muted-foreground">~{Math.round(totals.carbs / dayCount)} g/day</p>
-            </div>
-            <div className="rounded-xl bg-secondary/50 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Flame size={13}/> Intake</div>
-              <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.calories).toLocaleString()} kcal</p>
-              <p className="text-[11px] text-muted-foreground">~{Math.round(totals.calories / dayCount)} kcal/day</p>
-            </div>
-          </>)}
-        <div className="rounded-xl bg-secondary/50 p-3">
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Dumbbell size={13}/> Exercise &amp; cardio</div>
-          <p className="mt-1.5 text-lg font-semibold tabular-nums">{totals.workouts} <span className="text-xs font-normal text-muted-foreground">workouts</span></p>
-          <p className="text-[11px] text-muted-foreground">{totals.exercises} exercises · {Math.round(totals.cardioMinutes)}m cardio</p>
-        </div>
-        {!isAdult && (<div className="rounded-xl bg-secondary/50 p-3">
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><CalendarDays size={13}/> Meals logged</div>
-            <p className="mt-1.5 text-lg font-semibold tabular-nums">{totals.meals}</p>
-            <p className="text-[11px] text-muted-foreground">Macro/calorie totals hidden (&lt;18)</p>
-          </div>)}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          {isAdult
+              ? `${Math.round(totals.protein).toLocaleString()}g protein · ${Math.round(totals.carbs).toLocaleString()}g carbs · ${Math.round(totals.calories).toLocaleString()} kcal · ${totals.workouts}w · ${Math.round(totals.cardioMinutes)}m cardio`
+              : `${totals.workouts} workouts · ${totals.exercises} exercises · ${Math.round(totals.cardioMinutes)}m cardio`}
+        </span>
       </div>
 
-      {/* Chart metric filter */}
-      {isAdult && (<div className="flex flex-wrap gap-1.5">
-          {[
-              { id: "protein", label: "Protein (g)" },
-              { id: "carbs", label: "Carbs (g)" },
-              { id: "calories", label: "Intake (kcal)" },
-              { id: "training", label: "Workouts & Cardio" },
-          ].map(item => (<button key={item.id} type="button" onClick={() => setMetric(item.id)} className={`min-h-8 rounded-full border px-3 text-[11px] font-medium transition ${activeMetric === item.id ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}>
-              {item.label}
-            </button>))}
-        </div>)}
-
-      {/* Visual bar chart */}
+      {/* Simple visual bar chart */}
       <div className="rounded-xl border border-border bg-background/60 p-3">
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${buckets.length}, minmax(0, 1fr))` }}>
           {buckets.map(item => {
@@ -308,25 +274,74 @@ export default function HomeProgressHistory({ isAdult = true, refreshKey = 0 }) 
         </div>
       </div>
 
-      {/* Detailed breakdown rows */}
-      <div className="divide-y divide-border rounded-xl border border-border">
-        {[...buckets].reverse().map(item => (<div key={`row-${item.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-            <div className="min-w-20">
-              <span className="font-semibold text-foreground">{item.label}</span>
-              <span className="ml-1.5 text-[11px] text-muted-foreground">{item.subLabel}</span>
+      <button type="button" onClick={() => setShowDetails(prev => !prev)} aria-expanded={showDetails} className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary/40 px-4 text-xs font-semibold text-foreground transition hover:bg-secondary">
+        {showDetails ? <>Hide details <ChevronUp size={14}/></> : <>View details <ChevronDown size={14}/></>}
+      </button>
+
+      {showDetails && (<div className="space-y-4 pt-1">
+          {/* Totals grid */}
+          <div className={`grid gap-3 ${isAdult ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
+            {isAdult && (<>
+                <div className="rounded-xl bg-secondary/50 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Apple size={13}/> Protein</div>
+                  <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.protein).toLocaleString()} g</p>
+                  <p className="text-[11px] text-muted-foreground">~{Math.round(totals.protein / dayCount)} g/day</p>
+                </div>
+                <div className="rounded-xl bg-secondary/50 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Apple size={13}/> Carbs</div>
+                  <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.carbs).toLocaleString()} g</p>
+                  <p className="text-[11px] text-muted-foreground">~{Math.round(totals.carbs / dayCount)} g/day</p>
+                </div>
+                <div className="rounded-xl bg-secondary/50 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Flame size={13}/> Intake</div>
+                  <p className="mt-1.5 text-lg font-semibold tabular-nums">{Math.round(totals.calories).toLocaleString()} kcal</p>
+                  <p className="text-[11px] text-muted-foreground">~{Math.round(totals.calories / dayCount)} kcal/day</p>
+                </div>
+              </>)}
+            <div className="rounded-xl bg-secondary/50 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Dumbbell size={13}/> Exercise &amp; cardio</div>
+              <p className="mt-1.5 text-lg font-semibold tabular-nums">{totals.workouts} <span className="text-xs font-normal text-muted-foreground">workouts</span></p>
+              <p className="text-[11px] text-muted-foreground">{totals.exercises} exercises · {Math.round(totals.cardioMinutes)}m cardio</p>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
-              {isAdult ? (<>
-                  <span><strong className="text-foreground">{Math.round(item.protein)}g</strong> P</span>
-                  <span><strong className="text-foreground">{Math.round(item.carbs)}g</strong> C</span>
-                  <span><strong className="text-foreground">{Math.round(item.calories)}</strong> kcal</span>
-                </>) : (<span><strong className="text-foreground">{item.meals}</strong> meals</span>)}
-              <span className="inline-flex items-center gap-1">
-                <Activity size={11}/> <strong className="text-foreground">{item.workouts}</strong>w / <strong className="text-foreground">{item.exercises}</strong>ex
-              </span>
-              <span><strong className="text-foreground">{Math.round(item.cardioMinutes)}m</strong> cardio</span>
-            </div>
-          </div>))}
-      </div>
+            {!isAdult && (<div className="rounded-xl bg-secondary/50 p-3">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><CalendarDays size={13}/> Meals logged</div>
+                <p className="mt-1.5 text-lg font-semibold tabular-nums">{totals.meals}</p>
+                <p className="text-[11px] text-muted-foreground">Macro/calorie totals hidden (&lt;18)</p>
+              </div>)}
+          </div>
+
+          {/* Chart metric filter */}
+          {isAdult && (<div className="flex flex-wrap gap-1.5">
+              {[
+                  { id: "protein", label: "Protein (g)" },
+                  { id: "carbs", label: "Carbs (g)" },
+                  { id: "calories", label: "Intake (kcal)" },
+                  { id: "training", label: "Workouts & Cardio" },
+              ].map(item => (<button key={item.id} type="button" onClick={() => setMetric(item.id)} className={`min-h-8 rounded-full border px-3 text-[11px] font-medium transition ${activeMetric === item.id ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}>
+                  {item.label}
+                </button>))}
+            </div>)}
+
+          {/* Detailed breakdown rows */}
+          <div className="divide-y divide-border rounded-xl border border-border">
+            {[...buckets].reverse().map(item => (<div key={`row-${item.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                <div className="min-w-20">
+                  <span className="font-semibold text-foreground">{item.label}</span>
+                  <span className="ml-1.5 text-[11px] text-muted-foreground">{item.subLabel}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
+                  {isAdult ? (<>
+                      <span><strong className="text-foreground">{Math.round(item.protein)}g</strong> P</span>
+                      <span><strong className="text-foreground">{Math.round(item.carbs)}g</strong> C</span>
+                      <span><strong className="text-foreground">{Math.round(item.calories)}</strong> kcal</span>
+                    </>) : (<span><strong className="text-foreground">{item.meals}</strong> meals</span>)}
+                  <span className="inline-flex items-center gap-1">
+                    <Activity size={11}/> <strong className="text-foreground">{item.workouts}</strong>w / <strong className="text-foreground">{item.exercises}</strong>ex
+                  </span>
+                  <span><strong className="text-foreground">{Math.round(item.cardioMinutes)}m</strong> cardio</span>
+                </div>
+              </div>))}
+          </div>
+        </div>)}
     </section>);
 }
