@@ -83,8 +83,10 @@ def validate_onboarding(args: dict[str, Any]) -> dict[str, Any]:
         goal = ADULT_GOALS[0]
     goal_mode = "gain" if re.search(r"gain|muscle", goal, re.I) else "loss" if re.search(r"lose", goal, re.I) else "maintain"
     diet = args.get("dietType") if args.get("dietType") in {"veg", "nonveg", "vegan"} else "nonveg"
+    raw_gender = str(args.get("gender") or "").strip().lower()
+    gender = raw_gender if raw_gender in {"female", "male", "other"} else None
     return {"ok": True, "message": "", "profile": {
-        "name": name[:60], "age": int(age), "gender": "Prefer not to say",
+        "name": name[:60], "age": int(age), "gender": gender or "Prefer not to say",
         "height": height if band == "adult" and height_raw else 0,
         "weight": weight if band == "adult" and weight_raw else 0,
         "goal": goal, "goalMode": goal_mode, "activityLevel": "Beginner", "dietType": diet,

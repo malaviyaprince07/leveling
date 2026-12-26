@@ -396,6 +396,7 @@ def get_ai_response(message: str,
     persona_id = persona_id if persona_id in PERSONAS else "coach"
     water_ml = int((xp_state or {}).get("waterMl") or 0)
     today_schedule = (xp_state or {}).get("todaySchedule") or {}
+    is_period_day = bool((xp_state or {}).get("isPeriodDay"))
     cardio_minutes_7d = sum(
         int(w.get("duration") or 0)
         for w in (workouts or [])
@@ -405,7 +406,26 @@ def get_ai_response(message: str,
     exercise = next((item for item in get_all_exercises()
                      if item.name.lower() in question or item.id.replace("_", " ") in question), None)
     leg_raise_asked = "leg raise" in question or "leg raises" in question
+    surya_asked = "surya namaskar" in question or "sun salutation" in question
+    yoga_asked = "yoga" in question or "pranayama" in question
+    dand_asked = "dand" in question or "baithak" in question
+    glute_bridge_asked = "glute bridge" in question
     exercise_cues = {
+        "surya_namaskar": [
+            "1–3. Pranamasana (palms together) -> Hasta Uttanasana (inhale arms up) -> Hastapadasana (exhale fold forward).",
+            "4–6. Ashwa Sanchalanasana (step right leg back) -> Dandasana (plank) -> Ashtanga Namaskara (knees, chest, chin down).",
+            "7–9. Bhujangasana (cobra) -> Adho Mukha Svanasana (downward dog) -> Ashwa Sanchalanasana (step right foot forward).",
+            "10–12. Hastapadasana (fold) -> Hasta Uttanasana (rise up) -> Pranamasana (palms to heart). Repeat switching legs."
+        ],
+        "yoga": [
+            "Move with steady nasal breathing rather than forcing flexibility.",
+            "Light/recovery: Child's Pose, Cat-Cow, Supta Baddha Konasana, and Pranayama.",
+            "Moderate/heavy: Surya Namaskar (12 steps) or Power Vinyasa flows."
+        ],
+        "dand_baithak": [
+            "Baithak (Hindu Squat): Squat smoothly with heels light or flat and sweep arms naturally.",
+            "Sadharan Dand (Hindu Pushup): Start in downward dog, swoop chest low into cobra, then press hips back."
+        ],
         "dead_bug": ["Lie on your back with knees above your hips and arms up.", "Brace gently and keep your back comfortable against the floor.", "Slowly lower the opposite arm and leg only as far as you can control.", "Return to the start and alternate sides."],
         "leg_raise": ["Lie flat on your back with hands under your lower hips for support.", "Brace your core gently so your lower back stays comfortable against the floor.", "Lift both legs smoothly until hips flex toward ~90 degrees (bend knees slightly if your back arches).", "Lower your legs slowly under control and stop just before your back lifts."],
         "lat_pulldown": ["Set the thigh pad and use a comfortable grip.", "Sit tall and gently draw your shoulders down.", "Pull the bar toward your upper chest without leaning or swinging.", "Return the bar overhead slowly and with control."],
@@ -438,8 +458,24 @@ def get_ai_response(message: str,
                   "For chest pain, fainting, severe dizziness, trouble breathing, or immediate danger, contact local emergency services now. "
                   "For ongoing pain or an injury, ask a qualified healthcare professional before training again.")
         reasoning = "Applied a conservative safety response to a symptom or immediate-risk message."
-    elif any(token in question for token in ("how do i", "how to", "form", "perform", "technique")) and (exercise or leg_raise_asked):
-        if leg_raise_asked and not exercise:
+    elif any(token in question for token in ("how do i", "how to", "form", "perform", "technique")) and (exercise or leg_raise_asked or surya_asked or yoga_asked or dand_asked or glute_bridge_asked):
+        if surya_asked:
+            cues = exercise_cues["surya_namaskar"]
+            answer = "Surya Namaskar · 12 Steps\n" + "\n".join(cues) + "\n\nMain muscles listed: full body, core, shoulders, hamstrings (educational estimate, not a form or injury assessment). Tap Open in Exercise Guide below for the full walkthrough."
+            reasoning = "Matched Surya Namaskar question with all 12 classic steps."
+        elif dand_asked:
+            cues = exercise_cues["dand_baithak"]
+            answer = "Dand & Baithak · Traditional Home Strength\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1)) + "\n\nMain muscles listed: full body, legs, chest, shoulders."
+            reasoning = "Matched Dand & Baithak question with traditional Indian home cues."
+        elif glute_bridge_asked and not exercise:
+            cues = exercise_cues["glute_bridges"]
+            answer = "Glute Bridges · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1)) + "\n\nMain muscles listed: glutes, hamstrings, core."
+            reasoning = "Matched Glute Bridges question with beginner cues."
+        elif yoga_asked and not exercise:
+            cues = exercise_cues["yoga"]
+            answer = "Home Yoga Flow · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1)) + "\n\nMain muscles listed: mobility, core, breath."
+            reasoning = "Matched Yoga question with light-to-heavy home options."
+        elif leg_raise_asked and not exercise:
             cues = exercise_cues["leg_raise"]
             answer = "Leg Raises · beginner guidance\n" + "\n".join(f"{index}. {cue}" for index, cue in enumerate(cues, 1))
             answer += "\n\nMain muscles listed: core / lower abs, hip flexors (educational estimate, not a form or injury assessment). Tap **Open in Exercise Guide** below to explore related movements."
@@ -543,20 +579,24 @@ def get_ai_response(message: str,
                       "If you’re new to cardio, start with short, comfortable walks or bike sessions and build up gradually; easy sessions count, and you can place them around your lifting and rest days.")
         reasoning = "Gave age-appropriate general conditioning guidance and a gradual starting option."
     elif any(token in question for token in ("gym today", "workout today", "what workout", "what should i train", "today's workout")):
-        weekday_sunday_zero = (datetime.now().weekday() + 1) % 7
-        training_days = get_training_days(profile)
-        focus_label = today_schedule.get("focus") if isinstance(today_schedule, dict) else None
-        if weekday_sunday_zero not in training_days:
-            next_day = next((day for offset in range(1, 8)
-                             if (day := (weekday_sunday_zero + offset) % 7) in training_days), None)
-            next_label = get_weekday_name(next_day) if next_day is not None else "your next planned day"
-            answer = f"Today is a recovery day in your {len(training_days)}-day plan. Rest, or take an easy walk if you feel like moving. Your next scheduled session is {next_label}; there’s no need to make up a missed workout."
+        if is_period_day:
+            answer = ("Today is marked as a **Period & Recovery Day** on this device. Take rest without guilt, hydrate well, and if you want gentle movement, open **Train** for **Restorative Period & Pelvis Yoga (Light)** (Supta Baddha Konasana, Child's Pose, and gentle breathing).")
+            reasoning = "Respected private on-device Period & Recovery Day setting."
         else:
-            focus_part = f" ({focus_label})" if focus_label else ""
-            latest_part = (f" Your last logged session was {state.latestWorkout['name']}." if state.latestWorkout and state.latestWorkout.get("name") else "")
-            answer = (f"Today is one of your {len(training_days)} planned training days{focus_part}.{latest_part} Choose the saved session in Train, "
-                      "start with an easy warm-up, and use a load that lets you keep controlled reps. You can stop before failure; don’t train through sharp pain.")
-        reasoning = "Checked the current weekday against the profile’s planned training days and recent workout history."
+            weekday_sunday_zero = (datetime.now().weekday() + 1) % 7
+            training_days = get_training_days(profile)
+            focus_label = today_schedule.get("focus") if isinstance(today_schedule, dict) else None
+            if weekday_sunday_zero not in training_days:
+                next_day = next((day for offset in range(1, 8)
+                                 if (day := (weekday_sunday_zero + offset) % 7) in training_days), None)
+                next_label = get_weekday_name(next_day) if next_day is not None else "your next planned day"
+                answer = f"Today is a recovery day in your {len(training_days)}-day plan. Rest, or take an easy walk if you feel like moving. Your next scheduled session is {next_label}; there’s no need to make up a missed workout."
+            else:
+                focus_part = f" ({focus_label})" if focus_label else ""
+                latest_part = (f" Your last logged session was {state.latestWorkout['name']}." if state.latestWorkout and state.latestWorkout.get("name") else "")
+                answer = (f"Today is one of your {len(training_days)} planned training days{focus_part}.{latest_part} Choose the saved session in Train, "
+                          "start with an easy warm-up, and use a load that lets you keep controlled reps. You can stop before failure; don’t train through sharp pain.")
+            reasoning = "Checked the current weekday against the profile’s planned training days and recent workout history."
     elif any(token in question for token in ("sleep", "steps", "wearable", "active calories", "activity minutes")):
         if state.deviceSleepHours is not None and "sleep" in question:
             answer = f"Your synced device summary reports {state.deviceSleepHours:g} hours of sleep. Wearable sleep and activity are estimates; compare trends over several nights rather than treating one reading as a diagnosis."

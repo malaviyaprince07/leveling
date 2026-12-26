@@ -13,6 +13,7 @@ import HomeBodyMeasurements from "@/components/HomeBodyMeasurements";
 import HomeProgressHistory from "@/components/HomeProgressHistory";
 import { dailyStatsDB, supplementDB } from "@/lib/localDatabase";
 import { pushFoodLogToCloud } from "@/lib/cloudSync";
+import { isPeriodRestDay, togglePeriodDate } from "@/lib/cycleRecovery";
 import { runPythonCore } from "@/lib/pythonRuntime";
 
 const Dashboard = () => {
@@ -31,6 +32,7 @@ const Dashboard = () => {
     const trainingDays = getTrainingDays(profile?.gymFrequency || (profile?.activityLevel === "Advanced" ? 5 : profile?.activityLevel === "Intermediate" ? 4 : 3));
     const targetDays = trainingDays.length;
     const todaySchedule = getScheduledWorkout(trainingDays, new Date().getDay(), getTrainingMode());
+    const periodState = isPeriodRestDay(today, profile);
     const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
     let weeklyVolumeKg = 0;
     let bestLift = null;
@@ -87,20 +89,29 @@ const Dashboard = () => {
       <section className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 sm:p-8">
         <div className="absolute inset-y-0 left-0 w-1 bg-foreground" aria-hidden="true"/>
         <div className="relative pl-2">
-          <p className="text-xs font-medium text-muted-foreground">{todaySchedule?.isTrainingDay ? "Today's scheduled plan" : "Recovery day"}</p>
+          <p className="text-xs font-medium text-muted-foreground">{periodState.isPeriodDay ? "Period & recovery day (private)" : todaySchedule?.isTrainingDay ? "Today's scheduled plan" : "Recovery day"}</p>
           <h2 className="mt-3 max-w-xl text-xl font-semibold tracking-tight sm:text-2xl">
-            {todaySchedule?.isTrainingDay
-                ? (todaySchedule.focus ? `${todaySchedule.focus} workout` : "Start with a beginner full-body workout")
-                : "Rest & light movement today"}
+            {periodState.isPeriodDay
+                ? "Rest & gentle restorative yoga today"
+                : todaySchedule?.isTrainingDay
+                    ? (todaySchedule.focus ? `${todaySchedule.focus} workout` : "Start with a beginner full-body workout")
+                    : "Rest & light movement today"}
           </h2>
           <p className="mt-3 max-w-md text-sm text-muted-foreground">
-            {todaySchedule?.isTrainingDay
-                ? "Connected to your weekly split and coaching plan. Choose a comfortable weight and log each set."
-                : "Your split marks today for recovery. Take a walk, hydrate, or open Train if you want an optional session."}
+            {periodState.isPeriodDay
+                ? "Today is marked as a rest day for your cycle. Hydrate, rest comfortably, or try light Restorative Yoga."
+                : todaySchedule?.isTrainingDay
+                    ? "Connected to your weekly split and coaching plan. Choose a comfortable weight and log each set."
+                    : "Your split marks today for recovery. Take a walk, hydrate, or open Train if you want an optional session."}
           </p>
-          <button onClick={() => navigate("/gym")} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            <Dumbbell size={16}/> {todaySchedule?.isTrainingDay ? "See today's workout" : "Open Train"} <ArrowRight size={14}/>
-          </button>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button onClick={() => navigate("/gym")} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              <Dumbbell size={16}/> {periodState.isPeriodDay ? "Open Restorative Yoga" : todaySchedule?.isTrainingDay ? "See today's workout" : "Open Train"} <ArrowRight size={14}/>
+            </button>
+            {String(profile?.gender || "").toLowerCase() === "female" && (<button type="button" onClick={() => { togglePeriodDate(today); setRefreshTick(t => t + 1); }} className="inline-flex min-h-10 items-center rounded-lg border border-border bg-secondary/50 px-3 text-xs font-medium text-foreground hover:bg-secondary">
+                {periodState.isPeriodDay ? "Period rest day: On" : "Mark period rest day"}
+              </button>)}
+          </div>
         </div>
       </section>
 

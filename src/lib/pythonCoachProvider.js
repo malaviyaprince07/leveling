@@ -30,6 +30,7 @@ function localCoachPayload(request = {}) {
             ...(request.xpState || {}),
             waterMl: request.waterMl ?? 0,
             todaySchedule: request.todaySchedule || null,
+            isPeriodDay: Boolean(request.isPeriodDay),
         },
     };
 }

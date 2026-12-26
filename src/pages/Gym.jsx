@@ -7,6 +7,7 @@ import { getAgeBand } from "@/lib/growthTypes";
 import { replyWithSelectedCoach } from "@/lib/offlineCoachProvider";
 import { getWorkoutHistory, saveWorkoutLog, getWeeklyStats } from "@/lib/workoutUtils";
 import { pushWorkoutToCloud } from "@/lib/cloudSync";
+import { isPeriodRestDay } from "@/lib/cycleRecovery";
 import GymTrainer from "@/components/GymTrainer";
 import { workoutTemplates } from "@/lib/growthTemplates";
 import { getTrainingDays, getWeekdayName, saveTrainingDays, WEEKDAYS } from "@/lib/trainingSchedule";
@@ -690,6 +691,14 @@ const Gym = () => {
         </div>
         <button onClick={() => setScreen("weekly")} aria-label="Workout history" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-foreground"><Clock size={18} strokeWidth={1.5}/></button>
       </header>
+
+      {isPeriodRestDay(getLocalDateKey(), auth.profile).isPeriodDay && (<section className="rounded-2xl border border-primary/25 bg-primary/5 p-4 text-xs leading-relaxed">
+          <p className="font-semibold text-foreground">Period &amp; recovery day active</p>
+          <p className="mt-1 text-muted-foreground">Rest, stay hydrated, or choose a light restorative yoga flow instead of heavy lifting.</p>
+          {workoutTemplates.find(t => t.id === "home-restorative-period-yoga") && (<button type="button" onClick={() => startTemplate(workoutTemplates.find(t => t.id === "home-restorative-period-yoga"))} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">
+              Start Restorative Period Yoga (Light)
+            </button>)}
+        </section>)}
 
       <div role="group" aria-label="Training location" className="flex w-fit rounded-xl bg-secondary p-1">
         {["gym", "home"].map(mode => <button key={mode} type="button" aria-pressed={workoutMode === mode} onClick={() => toggleWorkoutMode(mode)} className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${workoutMode === mode ? "bg-card text-foreground shadow" : "text-muted-foreground"}`}>{mode === "gym" ? "At the gym" : "At home"}</button>)}

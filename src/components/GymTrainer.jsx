@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Dumbbell } from "lucide-react";
 import { exerciseDatabase } from "@/lib/exerciseDatabase";
-const labels = { chest: "Chest", back: "Back", legs: "Legs", shoulders: "Shoulders", arms: "Arms", core: "Core", cardio: "Cardio", full_body: "Full body" };
+const labels = { chest: "Chest", back: "Back", legs: "Legs", shoulders: "Shoulders", arms: "Arms", core: "Core", yoga: "Yoga & Mobility", cardio: "Cardio", full_body: "Full body" };
 export default function GymTrainer({ onBack, workoutMode, initialExerciseId }) {
     const normalizeKey = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const targetKey = normalizeKey(initialExerciseId);

@@ -15,10 +15,12 @@ import { getLocalDateKey, getNutritionEntries } from "@/lib/foodDatabase";
 import { getTrainingDays, getTrainingMode } from "@/lib/trainingSchedule";
 import { getScheduledWorkout } from "@/lib/trainingProgram";
 import { proposeGoalFromRequest } from "@/lib/coachGoalAction";
+import { isPeriodRestDay } from "@/lib/cycleRecovery";
 import { runPythonCore } from "@/lib/pythonRuntime";
 const DEFAULT_QUICK_PROMPTS = [
     "Analyze my full progress today",
     "What should I train today?",
+    "How do I do Surya Namaskar?",
     "How do I do a bench press?",
     "How do I do leg raises?",
     "What should I eat for protein?",
@@ -33,6 +35,14 @@ function findGuideMatch(messageText) {
         return null;
     if (/leg raises?/.test(q))
         return { id: "Dead Bug", label: "Leg Raises & Core" };
+    if (/surya\s*namaskar|sun salutation/.test(q))
+        return { id: "Surya Namaskar (Sun Salutation - 12 Steps)", label: "Surya Namaskar (12 Steps)" };
+    if (/dand|baithak/.test(q))
+        return { id: "Dand & Baithak (Traditional Indian Strength)", label: "Dand & Baithak" };
+    if (/glute\s*bridge/.test(q))
+        return { id: "Glute Bridges", label: "Glute Bridges" };
+    if (/yoga/.test(q))
+        return { id: "Gentle Morning Yoga Flow", label: "Gentle Morning Yoga Flow" };
     const matched = exerciseDatabase.find(ex => q.includes(ex.name.toLowerCase()) || (ex.id && q.includes(ex.id.replace(/_/g, " "))));
     return matched ? { id: matched.id || matched.name, label: matched.name } : null;
 }
@@ -189,6 +199,7 @@ const ChatRoom = () => {
                     bodyStatsHistory: bodyStatsHistoryDB.getAll(),
                     wearable: getTodayActivity(),
                     waterMl: Number(dailyStatsDB.getToday()?.waterMl) || 0,
+                    isPeriodDay: isPeriodRestDay(getLocalDateKey(), auth.profile).isPeriodDay,
                     ...personalContext,
                 };
                 const guideMatch = findGuideMatch(next.text);

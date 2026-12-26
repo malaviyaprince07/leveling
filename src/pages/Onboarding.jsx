@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { Apple, Dumbbell, Ruler, UserRound } from "lucide-react";
+import { Apple, Dumbbell, HeartHandshake, Ruler, UserRound } from "lucide-react";
 import { runPythonCore } from "@/lib/pythonRuntime";
+import { saveCycleSettings } from "@/lib/cycleRecovery";
 const Onboarding = () => {
     const auth = useAuth();
     const navigate = useNavigate();
     const [name, setName] = useState("");
     const [age, setAge] = useState("");
+    const [gender, setGender] = useState("");
+    const [cycleRecovery, setCycleRecovery] = useState(false);
+    const [lastPeriodDate, setLastPeriodDate] = useState("");
     const [goal, setGoal] = useState("");
     const [dietType, setDietType] = useState("nonveg");
     const [guardianConfirmed, setGuardianConfirmed] = useState(false);
@@ -22,12 +26,15 @@ const Onboarding = () => {
     const isChild = options.isChild;
     const finishSetup = () => {
         const result = runPythonCore("validateOnboarding", {
-            name, age: parsedAge, height, weight, goal: goals.includes(goal) ? goal : goals[0],
+            name, age: parsedAge, gender, height, weight, goal: goals.includes(goal) ? goal : goals[0],
             dietType, guardianConfirmed,
         });
         if (!result.ok) {
             setMessage(result.message);
             return;
+        }
+        if (gender === "female" && cycleRecovery) {
+            saveCycleSettings({ enabled: true, lastStartDate: lastPeriodDate });
         }
         auth.completeOnboarding(result.profile);
         navigate("/");
@@ -56,6 +63,28 @@ const Onboarding = () => {
           </label>
 
           {isChild && <label className="flex items-start gap-2 rounded-xl border border-accent/20 bg-accent/10 p-3 text-[11px] leading-relaxed text-muted-foreground"><input type="checkbox" checked={guardianConfirmed} onChange={event => { setGuardianConfirmed(event.target.checked); setMessage(""); }} className="mt-0.5 accent-primary"/><span>A parent or guardian is helping set up this local profile. This confirms adult involvement on this device; it is not online consent or an account.</span></label>}
+
+          <fieldset>
+            <legend className="text-xs font-medium text-muted-foreground">Gender (optional)</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[
+                  { value: "", label: "Prefer not to say" },
+                  { value: "female", label: "Female" },
+                  { value: "male", label: "Male" },
+                  { value: "other", label: "Other" },
+              ].map(item => <button key={item.label} type="button" onClick={() => setGender(item.value)} aria-pressed={gender === item.value} className={`min-h-10 rounded-xl border px-3 text-xs font-medium transition ${gender === item.value ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary/50 text-muted-foreground"}`}>{item.label}</button>)}
+            </div>
+          </fieldset>
+
+          {gender === "female" && (<div className="space-y-2 rounded-xl border border-border bg-secondary/35 p-3">
+              <label className="flex items-start gap-2 text-xs leading-relaxed text-foreground">
+                <input type="checkbox" checked={cycleRecovery} onChange={e => setCycleRecovery(e.target.checked)} className="mt-0.5 accent-primary"/>
+                <span><strong className="inline-flex items-center gap-1"><HeartHandshake size={13}/> Private Period &amp; Recovery Mode</strong><span className="mt-0.5 block text-[11px] text-muted-foreground">Stored privately on this device only (never synced). Automatically marks period days as gentle Rest / Yoga recovery days.</span></span>
+              </label>
+              {cycleRecovery && (<label className="block pl-5 text-[11px] text-muted-foreground">Last period start date (optional)
+                  <input type="date" value={lastPeriodDate} onChange={e => setLastPeriodDate(e.target.value)} className="mt-1 w-full rounded-lg bg-background px-3 py-2 text-xs text-foreground"/>
+                </label>)}
+            </div>)}
 
           <fieldset>
             <legend className="text-xs font-medium text-muted-foreground">What would you like help with first?</legend>
